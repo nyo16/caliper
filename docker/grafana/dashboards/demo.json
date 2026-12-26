@@ -345,7 +345,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Live processes, ports, atoms and ETS tables.\n\n`demo_beam_resource_count` (gauge)",
+      "description": "Live processes, ports, atoms and ETS tables.\n\n`demo_beam_resources_live` (gauge)",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -388,13 +388,13 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "demo_beam_resource_count{job=~\"$job\", instance=~\"$instance\", kind=~\"$kind\"}",
+          "expr": "demo_beam_resources_live{job=~\"$job\", instance=~\"$instance\", kind=~\"$kind\"}",
           "legendFormat": "{{kind}}",
           "range": true,
           "refId": "A"
         }
       ],
-      "title": "Resource count",
+      "title": "Resources live",
       "type": "timeseries"
     },
     {
@@ -402,7 +402,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Configured ceiling for processes, ports, atoms and ETS tables.\n\n`demo_beam_resource_limit` (gauge)",
+      "description": "Configured ceiling for processes, ports, atoms and ETS tables.\n\n`demo_beam_resources_limit` (gauge)",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -445,13 +445,13 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "demo_beam_resource_limit{job=~\"$job\", instance=~\"$instance\", kind=~\"$kind\"}",
+          "expr": "demo_beam_resources_limit{job=~\"$job\", instance=~\"$instance\", kind=~\"$kind\"}",
           "legendFormat": "{{kind}}",
           "range": true,
           "refId": "A"
         }
       ],
-      "title": "Resource limit",
+      "title": "Resources limit",
       "type": "timeseries"
     },
     {

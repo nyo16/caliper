@@ -234,6 +234,16 @@ jobs:
             --title "Caliper Demo App" \
             --uid caliper-demo-app
 
+          # Both committed dashboards, or the one left unchecked drifts
+          # silently — which is the exact failure the generator exists to
+          # make impossible.
+          mix caliper.dashboard Demo.Metrics \
+            --check \
+            --only req_llm,langchain,nous \
+            --out ../../docker/grafana/dashboards/demo-llm.json \
+            --title "Caliper Demo — LLM" \
+            --uid caliper-demo-llm
+
   test:
     name: Tests (OTP ${{ matrix.otp }} / Elixir ${{ matrix.elixir }})
     runs-on: ubuntu-latest
