@@ -32,7 +32,7 @@ defmodule Caliper.Snapshot do
           metric: Metric.t(),
           tags: tuple(),
           labels: binary(),
-          attrs: [{String.t(), String.t()}],
+          attrs: iodata(),
           point: point()
         }
 

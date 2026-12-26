@@ -16,5 +16,17 @@
   # them to satisfy a wrong spec would remove the only actionable part of the
   # warning.
   {"lib/caliper/integrations/cachex.ex", :pattern_match},
-  {"lib/caliper/integrations/cachex.ex", :unused_fun}
+  {"lib/caliper/integrations/cachex.ex", :unused_fun},
+
+  # `PubsubGrpc.publish/4` is spec'd as returning `{:error, Error.t()}`, so
+  # dialyzer proves the `%{code: _}` clause always matches and declares the
+  # remaining clauses of `signature/1` unreachable.
+  #
+  # They are the fault-collapsing path: if a future version ever returns a
+  # bare reason — `classify/1` upstream already synthesizes
+  # `{:error, :unknown}` for an unrecognised shape — the fallback yields a
+  # usable signature instead of crashing the sink's export loop. A metrics
+  # exporter must not take itself down over the shape of someone else's
+  # error term.
+  {"lib/caliper/sink/pubsub.ex", :pattern_match_cov}
 ]

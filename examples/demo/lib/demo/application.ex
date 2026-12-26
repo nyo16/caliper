@@ -25,24 +25,59 @@ defmodule Demo.Application do
     ]
 
     Logger.info("caliper demo: Prometheus exposition on http://localhost:9568/metrics")
-    Logger.info("caliper demo: OTLP push #{if otlp?(), do: "enabled", else: "disabled"}")
+    Logger.info("caliper demo: push sinks #{inspect(Enum.map(push_sinks(), &elem(&1, 0)))}")
 
     Supervisor.start_link(children, strategy: :rest_for_one, name: Demo.Supervisor)
   end
 
-  # `Demo.Metrics` declares both sinks. Passing `:sinks` here overrides that
+  # `Demo.Metrics` declares the sinks. Passing `:sinks` here overrides that
   # declaration, which is how the demo stays runnable without the docker stack
-  # (and against a Caliper checkout where the OTLP sink is not present).
+  # (and against a Caliper checkout where a sink is not present).
+  #
+  # Every push sink reads the same storage, so running four of them costs four
+  # periodic reads and no extra work on the observe path. That is the whole
+  # point of the sink contract, and the demo is where it is visible.
   defp reporter_opts do
-    if otlp?(), do: [], else: [sinks: [{Caliper.Sink.Prometheus, port: 9568}]]
+    [sinks: [{Caliper.Sink.Prometheus, port: 9568} | push_sinks()]]
   end
 
-  defp otlp? do
+  defp push_sinks do
+    Enum.filter(
+      [
+        {Caliper.Sink.OTLP,
+         [endpoint: "http://localhost:4318", export_interval: 5_000, temporality: :cumulative]},
+        {Caliper.Sink.Kafka,
+         [
+           endpoints: [{"localhost", 29_092}],
+           topic: "otlp_metrics",
+           export_interval: 5_000,
+           temporality: :cumulative
+         ]},
+        {Caliper.Sink.PubSub,
+         [
+           project_id: "caliper-demo",
+           topic: "caliper-metrics",
+           export_interval: 5_000,
+           temporality: :cumulative
+         ]}
+      ],
+      fn {module, _opts} -> enabled?(module) end
+    )
+  end
+
+  # A sink is on when its module and its optional dependency are both loadable
+  # and it has not been switched off by name: `OTLP=0`, `KAFKA=0`, `PUBSUB=0`,
+  # or `--no-otlp` / `--no-kafka` / `--no-pubsub`.
+  defp enabled?(module) do
+    flag = module |> Module.split() |> List.last() |> String.upcase()
+    switch = "--no-" <> String.downcase(flag)
+
     cond do
-      System.get_env("OTLP") == "0" -> false
-      "--no-otlp" in System.argv() -> false
-      not Code.ensure_loaded?(Caliper.Sink.OTLP) -> false
+      System.get_env(flag) == "0" -> false
+      switch in System.argv() -> false
+      not Code.ensure_loaded?(module) -> false
       true -> true
     end
   end
+
 end

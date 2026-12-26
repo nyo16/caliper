@@ -13,7 +13,10 @@ scrape_configs:
         labels:
           path: pull
 
-  # Path B: Caliper's OTLP push sink -> collector -> Prometheus scrape.
+  # Path B: Caliper's push sinks -> collector -> Prometheus scrape. OTLP/HTTP,
+  # Kafka and Pub/Sub all carry the same OTLP payload and the collector merges
+  # them onto one exposition endpoint, so they need no scrape target of their
+  # own; use the OTLP resource attributes to tell the transports apart.
   - job_name: caliper_demo_otlp
     static_configs:
       - targets: ["otel-collector:8889"]

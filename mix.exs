@@ -71,6 +71,12 @@ defmodule Caliper.MixProject do
       {:phoenix_live_view, ">= 0.20.0", optional: true},
       {:oban, ">= 2.15.0", optional: true},
 
+      # Sink transports. Needed only by the sink that uses them, and neither
+      # is on the observe path: both are called from that sink's own export
+      # process, once per interval.
+      {:brod, ">= 4.0.0", optional: true},
+      {:pubsub_grpc, ">= 0.9.0", optional: true},
+
       # AI/LLM. Each pins the release that stabilized the telemetry the
       # matching integration reads: req_llm 1.18 (V1 telemetry contract),
       # langchain 0.9 (`tools_count` rename + usage on `:stop`), nous 0.20
@@ -92,7 +98,6 @@ defmodule Caliper.MixProject do
       {:peep, "~> 4.0", only: [:dev, :test]},
       {:telemetry_metrics_prometheus_core, "~> 1.2", only: [:dev, :test]},
       {:telemetry_metrics, "~> 1.0", only: [:dev, :test]},
-      {:protobuf, "~> 0.13", only: [:dev, :test]},
       {:broadway, "~> 1.3", only: [:dev, :test]},
       {:absinthe, "~> 1.7", only: [:dev, :test]},
       {:quantum, "~> 3.5", only: [:dev, :test]},
@@ -117,6 +122,16 @@ defmodule Caliper.MixProject do
       # HexDocs. Mapping them to a bare `assets` would break one or the other.
       assets: %{"docs/assets" => "docs/assets"},
       skip_undefined_reference_warnings_on: ["CHANGELOG.md"],
+      # Named in the gRPC integration's prose because they are exactly what it
+      # explains: `GRPC.Stub.call/6` is where the live span is wired in, and
+      # the two `GRPC.Telemetry` functions are the dead emitters it does not
+      # attach to. They live in an optional dependency and are `@doc false`
+      # there, so ex_doc cannot link them and would warn on every build.
+      skip_code_autolink_to: [
+        "GRPC.Stub.call/6",
+        "GRPC.Telemetry.client_span/3",
+        "GRPC.Telemetry.server_span/5"
+      ],
       groups_for_extras: [
         Guides: Path.wildcard("docs/*.md"),
         Integrations: Path.wildcard("docs/integrations/*.md")

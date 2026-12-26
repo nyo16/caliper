@@ -9,6 +9,8 @@ second write per observation (`yabeda` loops over adapters inside `increment`).
 sink Caliper.Sink.Prometheus, port: 9568
 sink Caliper.Sink.OTLP, endpoint: "http://otel-collector:4318"
 sink Caliper.Sink.StatsD, host: "127.0.0.1", port: 8125, formatter: :datadog
+sink Caliper.Sink.Kafka, endpoints: [{"localhost", 9092}], topic: "otlp_metrics"
+sink Caliper.Sink.PubSub, project_id: "my-project", topic: "caliper-metrics"
 ```
 
 Route individual metrics with `sinks:`:
@@ -150,9 +152,66 @@ name (`my_app.signups.pro`); `:datadog` uses the `|#plan:pro` suffix.
 
 ---
 
+## `Caliper.Sink.Kafka` and `Caliper.Sink.PubSub`
+
+Both publish to a broker instead of to a collector, and both reuse the OTLP
+encoder, so the bytes on the topic are exactly what the OTLP sink would POST.
+The OpenTelemetry Collector reads them with its `kafka` and
+`googlecloudpubsub` receivers.
+
+The reason to want one is decoupling: with `Caliper.Sink.OTLP` the collector
+has to be reachable at export time, whereas a broker turns a collector
+restart into consumer lag rather than lost data, and lets several consumers
+read the same metric stream without the application knowing about any of
+them. The cost is a broker to run — so this is worth it when one already
+exists.
+
+| Option | Kafka | Pub/Sub |
+|---|---|---|
+| target | `:endpoints`, `:topic` | `:project_id`, `:topic` |
+| client | `:client`, `:client_config`, `:producer_config` | `:pool`, `:timeout` |
+| routing | `:partition`, `:key` | `:attributes` |
+| size cap | `:max_message_bytes` (1 MB) | `:max_message_bytes` (8 MB) |
+
+### Encoding
+
+`:encoding` is shared by both:
+
+| Value | Read by | Notes |
+|---|---|---|
+| `:otlp_proto` (default) | collector, `encoding: otlp_proto` | compact |
+| `:otlp_json` | collector, `encoding: otlp_json` | ~4× the bytes, readable by anything |
+| `:avro` | **not a collector** | one flat row per point, one schema |
+
+Avro exists for the case OTLP is bad at: a warehouse, a lake or a stream
+processor, which all want rows rather than a nested resource/scope/metric
+tree. `Caliper.Avro.Schema` is a single record whose `value` field is a union
+over `long`, `double`, `Histogram` and `ExponentialHistogram`, so all four
+metric kinds share one schema and one topic.
+
+Avro datums carry no schema, so `:avro_framing` says where a reader gets one:
+`:ocf` (default) writes a self-describing header, `:confluent` writes a
+five-byte Schema Registry prefix with `:avro_schema_id`, and `:raw` writes
+nothing.
+
+### Message size, and what splitting costs
+
+Kafka's default `max.message.bytes` is 1 MiB and Pub/Sub caps a request at
+10 MiB, so an export from a reporter with many series will not fit. It is
+split at metric boundaries into several messages, each a complete,
+independently decodable request.
+
+That interacts with `temporality: :delta`: the checkpoint covers the whole
+snapshot, so if a later message fails, the earlier ones are published again
+in the next window and those deltas are counted twice. Both sinks therefore
+default to `:cumulative`, where a resent reading is the same reading. Use
+`:delta` only if the consumer deduplicates.
+
+---
+
 ## When a push sink cannot reach its destination
 
-Both push sinks export on a timer, so an outage that lasts minutes produces
+Every push sink exports on a timer, so an outage that lasts minutes produces
 hundreds of attempts. Logging each one turns a single incident into a wall of
 identical lines — and if `Caliper.Integrations.Logger` is attached, into a
 warning *rate* that looks like an application fault.

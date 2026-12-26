@@ -8,11 +8,44 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`Caliper.Sink.Kafka`** — produces to a Kafka topic through `brod`, and
+  **`Caliper.Sink.PubSub`** — publishes to Google Cloud Pub/Sub through
+  `pubsub_grpc`. Both carry the same OTLP bytes the OTLP sink POSTs, so the
+  collector's `kafka` and `googlecloudpubsub` receivers read them unchanged.
+  A broker turns a collector outage into consumer lag rather than lost data.
+- **`:encoding`** on both: `:otlp_proto` (default), `:otlp_json`, or `:avro`.
+  `Caliper.Avro.Schema` is one record whose `value` is a union over `long`,
+  `double`, `Histogram` and `ExponentialHistogram`, so all four metric kinds
+  share one schema and one topic — the row shape a warehouse or a stream
+  processor wants, and one a collector cannot read. `:avro_framing` selects
+  OCF, Confluent or raw framing.
+- **Three integrations**: `Brod`, `PubsubGrpc` and `GRPC`.
+  - brod emits exactly one event, so produce latency and produce errors are
+    not observable there at all; the integration says so rather than
+    implying otherwise, and polls only reads that cost nothing.
+  - The gRPC integration attaches to the client only: `grpc_core` documents
+    five server events but nothing in the dependency tree can emit them.
+- Kafka and a Pub/Sub emulator in `docker/docker-compose.yml`, both wired
+  into the collector, so all three transports can be exercised locally.
 - Screenshots of the generated dashboards in the README, carried in the Hex
   package so they render on HexDocs as well as GitHub.
 
+### Changed
+
+- The export loop, delta checkpoint and fault collapsing shared by every push
+  sink moved into `Caliper.Sink.Push`, with transports behind
+  `Caliper.Sink.Transport`. The snapshot traversal and all delta arithmetic
+  moved into `Caliper.Point`, so the three encodings cannot disagree about
+  what a delta window is. Previously one copy; three would have been three
+  chances to get the checkpoint rule wrong.
+- An export larger than a broker's message limit is split at metric
+  boundaries into several self-contained requests.
+
 ### Removed
 
+- The unused `protobuf` dev/test dependency. Nothing referenced it — the OTLP
+  encoder is verified by the hand-written reader in `test/support/pb_reader.ex`
+  — and its `only:` restriction blocked resolving `pubsub_grpc`.
 - `docker/grafana/dashboards/caliper-demo.json`, which queried the test
   suite's `caliper_demo_*` metric names rather than the demo app's `demo_*`
   ones. Anyone who ran the local stack got a dashboard of empty panels. The

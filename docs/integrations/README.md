@@ -14,12 +14,14 @@ Writing your own: [../writing-integrations.md](../writing-integrations.md).
 | [Bandit](bandit.md) | `:bandit` | `Bandit` | 15 |
 | [Beam](beam.md) | `:beam` | nothing — always available | 8 |
 | [Broadway](broadway.md) | `:broadway` | `Broadway` | 12 |
+| [Brod](brod.md) | `:brod` | `:brod` | 5 |
 | [Cachex](cachex.md) | `:cachex` | `Cachex` | 6 |
 | [Cowboy](cowboy.md) | `:cowboy` | `:cowboy_telemetry_h` | 9 |
 | [DBConnection](db_pool.md) | `:db_pool` | `DBConnection` | 3 |
 | [Distribution](distribution.md) | `:distribution` | nothing — always available | 7 |
 | [Ecto](ecto.md) | `:ecto` | `Ecto` | 6 |
 | [Finch](finch.md) | `:finch` | `Finch` | 11 |
+| [GRPC](grpc.md) | `:grpc` | `GRPC.Stub` | 18 |
 | [Plug](http.md) | `:http` | `Plug` | 4 |
 | [LangChain](langchain.md) | `:langchain` | `LangChain.Telemetry` | 12 |
 | [PhoenixLiveView](live_view.md) | `:live_view` | `Phoenix.LiveView` | 9 |
@@ -28,6 +30,7 @@ Writing your own: [../writing-integrations.md](../writing-integrations.md).
 | [Nous](nous.md) | `:nous` | `Nous.Telemetry` | 24 |
 | [Oban](oban.md) | `:oban` | `Oban` | 7 |
 | [Phoenix](phoenix.md) | `:phoenix` | `Phoenix` | 11 |
+| [PubsubGrpc](pubsub_grpc.md) | `:pubsub_grpc` | `PubsubGrpc` | 11 |
 | [Quantum](quantum.md) | `:quantum` | `Quantum` | 7 |
 | [Redix](redix.md) | `:redix` | `Redix` | 10 |
 | [Req](req.md) | `:req` | `Req` | 6 |

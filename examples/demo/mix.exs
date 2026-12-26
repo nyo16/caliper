@@ -34,7 +34,12 @@ defmodule Demo.MixProject do
       # the check that the declared version floors actually resolve.
       {:req_llm, "~> 1.33"},
       {:langchain, "~> 0.18"},
-      {:nous, "~> 0.27"}
+      {:nous, "~> 0.27"},
+
+      # Transports for the Kafka and Pub/Sub sinks. Optional in Caliper, so the
+      # demo has to ask for them explicitly.
+      {:brod, "~> 4.7"},
+      {:pubsub_grpc, "~> 0.9"}
     ]
   end
 end

@@ -1,0 +1,307 @@
+defmodule Caliper.Sink.Push do
+  @moduledoc """
+  The export loop every push sink runs.
+
+  One `GenServer` per sink per reporter: wake on an interval, take a snapshot,
+  encode it as OTLP, hand the bytes to a `Caliper.Sink.Transport`, and advance
+  the delta checkpoint only if the transport accepted them.
+
+  Sinks differ in where bytes go, not in any of that, so HTTP, Kafka and
+  Pub/Sub share this module rather than three copies of the checkpoint rule.
+  Copies were the real risk: the rule is one line and getting it backwards
+  silently loses every increment recorded during an outage.
+  """
+
+  use GenServer
+
+  require Logger
+
+  alias Caliper.Avro
+  alias Caliper.OTLP.Encode
+  alias Caliper.OTLP.Json
+  alias Caliper.OTLP.Proto
+  alias Caliper.Snapshot
+
+  @encodings [:otlp_proto, :otlp_json, :avro]
+
+  @doc false
+  def child_spec(opts) do
+    %{
+      id: {__MODULE__, Keyword.fetch!(opts, :reporter), Keyword.fetch!(opts, :sink)},
+      start: {__MODULE__, :start_link, [opts]}
+    }
+  end
+
+  def start_link(opts) do
+    GenServer.start_link(__MODULE__, opts, name: process_name(opts))
+  end
+
+  @doc "Exports immediately. Useful in tests and on shutdown."
+  def flush(reporter, suffix), do: GenServer.call(name(reporter, suffix), :flush, 30_000)
+
+  # One atom per reporter per sink, at boot, from module names already in the
+  # supervision tree. `safe_concat/2` would raise on first boot.
+  # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
+  defp name(reporter, suffix), do: Module.concat(reporter, suffix)
+
+  defp process_name(opts),
+    do: name(Keyword.fetch!(opts, :reporter), Keyword.fetch!(opts, :suffix))
+
+  # ---------------------------------------------------------------------------
+
+  @impl true
+  def init(opts) do
+    Process.flag(:trap_exit, true)
+
+    transport = Keyword.fetch!(opts, :transport)
+
+    case transport.init(opts) do
+      {:ok, transport_state} ->
+        state = %{
+          reporter: Keyword.fetch!(opts, :reporter),
+          sink: Keyword.fetch!(opts, :sink),
+          label: Keyword.fetch!(opts, :label),
+          transport: transport,
+          transport_state: transport_state,
+          interval: Keyword.get(opts, :export_interval, 10_000),
+          temporality: Keyword.get(opts, :temporality, :cumulative),
+          histograms: Keyword.get(opts, :histograms, :exponential),
+          encoding: encoding(opts),
+          avro_framing: Keyword.get(opts, :avro_framing, :ocf),
+          avro_schema_id: Keyword.get(opts, :avro_schema_id, 0),
+          scope: {"caliper", Application.spec(:caliper, :vsn) |> to_string()},
+          prev: %{},
+          window_start: System.system_time(:nanosecond),
+          fault: nil
+        }
+
+        schedule(state)
+        {:ok, state}
+
+      {:error, reason} ->
+        {:stop, reason}
+    end
+  end
+
+  @impl true
+  def handle_info(:export, state) do
+    state = export(state)
+    schedule(state)
+    {:noreply, state}
+  end
+
+  @impl true
+  def handle_call(:flush, _from, state) do
+    state = export(state)
+    {:reply, :ok, state}
+  end
+
+  @impl true
+  def terminate(_reason, state) do
+    export(state)
+
+    if function_exported?(state.transport, :close, 1) do
+      state.transport.close(state.transport_state)
+    end
+
+    :ok
+  end
+
+  defp schedule(%{interval: interval}), do: Process.send_after(self(), :export, interval)
+
+  # ---------------------------------------------------------------------------
+  # Export
+  # ---------------------------------------------------------------------------
+
+  defp export(state) do
+    snapshot = Snapshot.take(state.reporter, sink: state.sink)
+    {metrics, prev} = encode(snapshot, state)
+
+    case metrics do
+      [] ->
+        commit(state, prev, snapshot.time_unix_nano)
+
+      metrics ->
+        result =
+          metrics
+          |> chunk(max_payload_bytes(state))
+          |> send_all(snapshot.resource, state)
+
+        state = report(result, state)
+
+        case result do
+          :ok -> commit(state, prev, snapshot.time_unix_nano)
+          {:error, _, _} -> state
+        end
+    end
+  end
+
+  # All-or-nothing: the checkpoint covers the whole snapshot, so one failed
+  # chunk has to retain it for every chunk. Under `:cumulative` that is free,
+  # because a resent reading is the same reading. Under `:delta` the chunks
+  # that did land are counted twice, which is why these sinks default to
+  # cumulative and say so.
+  defp send_all(chunks, resource, state) do
+    Enum.reduce_while(chunks, :ok, fn metrics, :ok ->
+      payload = IO.iodata_to_binary(envelope(metrics, resource, state))
+
+      case state.transport.send(payload, state.transport_state) do
+        :ok -> {:cont, :ok}
+        {:error, _signature, _message} = error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp encode(snapshot, %{encoding: :otlp_proto} = state), do: Encode.encode(snapshot, state)
+  defp encode(snapshot, %{encoding: :otlp_json} = state), do: Json.encode(snapshot, state)
+  defp encode(snapshot, %{encoding: :avro} = state), do: Avro.Encode.encode(snapshot, state)
+
+  # OTLP nests its points under one resource and scope, so a chunk has to be
+  # re-wrapped to stay a decodable request. Avro is flat and already carries
+  # the resource on every row, so a chunk only needs framing.
+  defp envelope(metrics, resource, %{encoding: :otlp_proto} = state),
+    do: Proto.request(resource, state.scope, metrics)
+
+  defp envelope(metrics, resource, %{encoding: :otlp_json} = state),
+    do: Json.request(resource, state.scope, metrics)
+
+  defp envelope(datums, _resource, %{encoding: :avro} = state),
+    do: Avro.Encode.frame(datums, state.avro_framing, schema_id: state.avro_schema_id)
+
+  defp encoding(opts) do
+    case Keyword.get(opts, :encoding, :otlp_proto) do
+      encoding when encoding in @encodings ->
+        encoding
+
+      other ->
+        raise ArgumentError,
+              "unknown encoding #{inspect(other)}; expected one of #{inspect(@encodings)}"
+    end
+  end
+
+  defp max_payload_bytes(state) do
+    if function_exported?(state.transport, :max_payload_bytes, 1) do
+      state.transport.max_payload_bytes(state.transport_state)
+    else
+      :infinity
+    end
+  end
+
+  # Splits encoded metrics so each OTLP request stays under the broker's
+  # message limit. Measured on the encoded metric itself rather than estimated
+  # from series counts, because a histogram with 20 buckets and a counter with
+  # none differ by two orders of magnitude.
+  #
+  # The envelope (resource, scope, framing) is not counted; the budget is
+  # reduced instead, which costs a little headroom and avoids re-encoding to
+  # find out.
+  @doc false
+  def chunk(metrics, :infinity), do: [metrics]
+
+  def chunk(metrics, max_bytes) do
+    budget = max(max_bytes - envelope_allowance(), 1)
+
+    {chunks, current, _size} =
+      Enum.reduce(metrics, {[], [], 0}, fn metric, {chunks, current, size} ->
+        metric_size = measure(metric)
+
+        cond do
+          current == [] ->
+            {chunks, [metric], metric_size}
+
+          size + metric_size > budget ->
+            {[Enum.reverse(current) | chunks], [metric], metric_size}
+
+          true ->
+            {chunks, [metric | current], size + metric_size}
+        end
+      end)
+
+    # A single metric larger than the budget still goes out alone: splitting a
+    # metric's data points would need the encoder, and a broker rejecting one
+    # oversized metric is a clearer failure than silently dropping it here.
+    Enum.reverse([Enum.reverse(current) | chunks])
+  end
+
+  # Every encoder hands back iodata, so one measure covers all three.
+  defp measure(metric), do: IO.iodata_length(metric)
+
+  # Resource attributes plus the scope name and version, generously rounded.
+  # The OTLP/JSON envelope is the largest of the three and still well inside
+  # this.
+  defp envelope_allowance, do: 4_096
+
+  # The delta checkpoint is the sink's only record of what the far side has
+  # already seen, so it may only advance once the far side has it.
+  #
+  # Retaining it on failure is what makes a `:delta` sink lossless across an
+  # outage: the next export diffs against the same `prev` and reuses the same
+  # `window_start`, so the two windows merge into one wider window carrying the
+  # sum of both. Delta windows must tile without gaps, and this is exactly that
+  # — not a retry of the old payload, but a new one that subsumes it.
+  #
+  # Advancing it unconditionally would discard every increment in the failed
+  # window permanently, because storage is cumulative and the next diff would
+  # start from the reading the far side never received.
+  #
+  # Memory is unaffected by outage length: `prev` holds one entry per series
+  # whatever happens, so there is no queue to bound and nothing to drop.
+  defp commit(state, prev, time_unix_nano),
+    do: %{state | prev: prev, window_start: time_unix_nano}
+
+  # ---------------------------------------------------------------------------
+  # Fault reporting
+  # ---------------------------------------------------------------------------
+
+  # An outage lasts minutes and the export loop runs every few seconds, so
+  # logging each failure turns one incident into hundreds of identical lines —
+  # and, with `Caliper.Integrations.Logger` attached, into a warning rate that
+  # looks like an application problem. Identical consecutive failures collapse
+  # into one line, a heartbeat while it persists, and a recovery line carrying
+  # what was missed.
+  @repeat_after :timer.minutes(5)
+
+  defp report(:ok, %{fault: nil} = state), do: state
+
+  defp report(:ok, %{fault: fault} = state) do
+    Logger.info(
+      "Caliper #{state.label}: #{target(state)} recovered after #{fault.count} failed " <>
+        "#{noun(fault.count)} over #{seconds_since(fault.since)}s"
+    )
+
+    %{state | fault: nil}
+  end
+
+  defp report({:error, signature, message}, %{fault: %{signature: signature} = fault} = state) do
+    now = System.monotonic_time(:millisecond)
+    fault = %{fault | count: fault.count + 1}
+
+    if now - fault.last_logged >= @repeat_after do
+      Logger.warning(
+        "Caliper #{state.label}: #{message} (still failing: #{fault.count} " <>
+          "#{noun(fault.count)} over #{seconds_since(fault.since)}s)"
+      )
+
+      %{state | fault: %{fault | last_logged: now}}
+    else
+      %{state | fault: fault}
+    end
+  end
+
+  # Either the first failure or a different one: a 503 that becomes a timeout
+  # is new information and must not be swallowed by the previous fault.
+  defp report({:error, signature, message}, state) do
+    Logger.warning("Caliper #{state.label}: " <> message)
+    now = System.monotonic_time(:millisecond)
+
+    %{state | fault: %{signature: signature, count: 1, since: now, last_logged: now}}
+  end
+
+  defp target(state), do: state.transport.target(state.transport_state)
+
+  defp noun(1), do: "export"
+  defp noun(_), do: "exports"
+
+  defp seconds_since(start),
+    do: div(System.monotonic_time(:millisecond) - start, 1_000)
+end

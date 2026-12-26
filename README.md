@@ -4,7 +4,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/nyo16/caliper/blob/master/LICENSE)
 
 Fast, declarative telemetry metrics for the BEAM. One storage, many sinks:
-Prometheus, OpenTelemetry (OTLP), StatsD.
+Prometheus, OpenTelemetry (OTLP), StatsD, Kafka, Google Cloud Pub/Sub.
 
 Elixir already has good answers here.
 [`prom_ex`](https://github.com/akoutmos/prom_ex) made per-library
@@ -49,6 +49,7 @@ defmodule MyApp.Metrics do
 
   sink Caliper.Sink.Prometheus, port: 9568
   sink Caliper.Sink.OTLP, endpoint: "http://otel-collector:4318"
+  sink Caliper.Sink.Kafka, endpoints: [{"kafka", 9092}], topic: "otlp_metrics"
 
   counter :signups,
     doc: "Completed signups",
@@ -86,8 +87,8 @@ compile time.
 | Distributions | one `duplicate_bag` row per observation, aggregated at scrape | fixed buckets in `:atomics`, integer-rounded sum | base-2 exponential in `:atomics`, exact sum, min/max |
 | Scrape | sorts the raw samples, two `GenServer.call`s | `tab2list` per scheduler, re-renders every label | walks a catalog, reads integers, pre-rendered labels |
 | Cardinality control | left to the caller | `prune_tags/2` | declared domains, `max_series` + overflow series |
-| Sinks | Prometheus text | Prometheus text, StatsD | Prometheus text, OTLP, StatsD — one storage |
-| Integrations | 10 | — | 26 |
+| Sinks | Prometheus text | Prometheus text, StatsD | Prometheus text, OTLP, StatsD, Kafka, Pub/Sub — one storage |
+| Integrations | 10 | — | 29 |
 | Dashboards | curated per plugin, hand-tuned JSON | — | generated from the declarations |
 | Docs | hand-written | — | generated from the declarations |
 
@@ -214,7 +215,7 @@ in an integration and recorded by the handler.
 
 ## Integrations
 
-Twenty-six, each with a generated reference page in
+Twenty-nine, each with a generated reference page in
 [docs/integrations/](docs/integrations/README.md).
 
 | | |
@@ -223,6 +224,7 @@ Twenty-six, each with a generated reference page in
 | **Data** | `Ecto`, `DBConnection`, `Redix`, `Cachex`, `Nebulex` |
 | **Clients** | `Req`, `Finch`, `Tesla`, `Swoosh` |
 | **Jobs** | `Oban`, `Broadway`, `Quantum` |
+| **Messaging** | `Brod`, `PubsubGrpc`, `GRPC` |
 | **AI** | `ReqLLM`, `LangChain`, `Nous` |
 | **Platform** | `Beam`, `Logger`, `Distribution`, `Allocators`, `System` |
 
