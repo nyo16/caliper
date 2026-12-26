@@ -95,9 +95,9 @@ end
 | `:requires` | modules that must exist; one clear error at boot if not |
 | `:doc` | module description |
 
-`requires:` replaces the `if Code.ensure_loaded?(Dep) do ... else <stub> end`
-wrapper prom_ex puts around every plugin. Declare the dependency; do not wrap
-the module.
+`requires:` is the declarative form of the
+`if Code.ensure_loaded?(Dep) do ... else <stub> end` wrapper that optional-dep
+plugins usually need. Declare the dependency; do not wrap the module.
 
 ### `option name, opts`
 

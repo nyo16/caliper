@@ -134,10 +134,10 @@ defmodule Caliper.MixProject do
 
   defp package do
     [
-      licenses: ["MIT"],
+      licenses: ["Apache-2.0"],
       links: %{
         "GitHub" => @source_url,
-        "Changelog" => "#{@source_url}/blob/main/CHANGELOG.md"
+        "Changelog" => "#{@source_url}/blob/master/CHANGELOG.md"
       },
       # Explicit, not the default set: `priv/plts/` holds Dialyzer artifacts
       # that would otherwise bloat the tarball by hundreds of megabytes, and

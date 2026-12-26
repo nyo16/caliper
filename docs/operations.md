@@ -144,7 +144,7 @@ Per-metric routing:
 histogram :detailed, measure: :duration, sinks: [:otlp], doc: "..."
 ```
 
-## Upgrading from prom_ex
+## Coming from prom_ex
 
 The mapping is mostly mechanical:
 
@@ -166,7 +166,12 @@ naming rules (unit word before the type suffix, `_total` on monotonic
 counters), where prom_ex spells the unit into the metric name by hand. Expect
 to update dashboard queries once; regenerate them instead.
 
-prom_ex's Grafana upload and lifecycle-annotation features have no equivalent.
-`Caliper.Grafana.upload/3` posts a generated dashboard to the Grafana API; the
-annotations were tied to prom_ex's own supervision tree and are better served
-by your deployment pipeline.
+Two prom_ex features have no direct equivalent. `Caliper.Grafana.upload/3`
+covers dashboard upload; the lifecycle annotations do not, since they were tied
+to prom_ex's own supervision tree, and marking a deploy is something a
+deployment pipeline can do with one API call.
+
+If prom_ex's curated dashboards and plugin set already fit your application,
+there is no reason to move. Caliper is worth the migration when you need a
+second sink, bound cardinality, or instrumentation of your own that is more
+than a handful of metrics.

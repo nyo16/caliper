@@ -4,10 +4,14 @@
 mix caliper.dashboard MyApp.Metrics --out priv/dashboards/app.json
 ```
 
-prom_ex ships ten hand-maintained dashboards totalling roughly 440 KB of
-`.json.eex`. They cannot be reviewed, they drift from the plugin that emits the
-metrics, and they must be edited by hand whenever a metric is added, renamed or
-re-united.
+prom_ex ships ten curated dashboards, roughly 440 KB of `.json.eex`, and they
+are genuinely good: a person laid out those panels, and a generator would not
+infer some of them. The cost of that approach is that the JSON is a second
+source of truth — it has to be edited by hand whenever a metric is added,
+renamed or re-united, and nothing fails when it is not.
+
+Caliper takes the other side of that trade: less hand-tuning, but a dashboard
+that cannot drift from the metrics it charts.
 
 Caliper already knows every metric's name, kind, unit, tag keys, tag domains and
 description. The dashboard is derived from that.

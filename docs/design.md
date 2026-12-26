@@ -1,7 +1,12 @@
 # Design
 
-Caliper exists because the standard Elixir metrics stack makes three choices
-that are hard to undo later:
+`Telemetry.Metrics` is the shared vocabulary of Elixir metrics, and almost
+every backend — including prom_ex, via
+`telemetry_metrics_prometheus_core` — builds on it. It is a good abstraction,
+and it is why instrumentation is portable across backends at all.
+
+Caliper does not use it. Three of its choices are hard to undo later, and all
+three are the kind of thing you can only change at the bottom of the stack:
 
 1. **Metric identity is a side effect of a string.** `Telemetry.Metrics` parses
    `"phoenix.endpoint.stop.duration"` into an event name and a measurement key.
@@ -11,9 +16,9 @@ that are hard to undo later:
    closure and boxes a float; a `tag_values` function builds a map; that map
    goes inside an ETS key, so it is hashed on every write and copied on first
    insert.
-3. **Storage is coupled to one wire format.** `prom_ex` can emit Prometheus text
-   and nothing else. The OTLP bridges in the ecosystem each bring their own
-   storage.
+3. **Storage is coupled to one wire format.** The Prometheus-oriented backends
+   emit Prometheus text; the OTLP bridges each bring their own storage. Running
+   both means instrumenting twice and paying for two copies.
 
 Caliper fixes identity at declaration time, keeps the observe path integer-only
 and allocation-light, and separates storage from sinks entirely.
@@ -110,9 +115,11 @@ three words and hashes in constant time. Values stay as whatever the event
 carried — atoms stay atoms, integers stay integers — and are rendered to text
 exactly once, when the series is created.
 
-prom_ex's Phoenix plugin, by contrast, runs `Atom.to_string/1` plus
-`String.trim_leading/2` on module names, and `String.to_existing_atom/1` on an
-interpolated string, per metric per request.
+The `Telemetry.Metrics` shape puts this work in a `tag_values` closure instead,
+so it recurs per metric per event: prom_ex's Phoenix plugin runs
+`Atom.to_string/1` plus `String.trim_leading/2` on module names, and
+`String.to_existing_atom/1` on an interpolated string, each time. That is the
+cost of describing tags as a function rather than as data.
 
 ---
 
@@ -220,8 +227,10 @@ OpenTelemetry Collector and Prometheus.
 
 ## Cardinality
 
-prom_ex has no cardinality control of any kind: tag values come from arbitrary
-functions with no allow-list, no limit, no TTL and no overflow bucket.
+Neither prom_ex nor the `Telemetry.Metrics` shape it builds on has a place to
+put a cardinality limit: tag values come from arbitrary functions, so there is
+nothing to validate them against. peep added `prune_tags/2` to clean up after
+the fact.
 
 Caliper has three layers:
 

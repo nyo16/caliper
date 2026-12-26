@@ -51,8 +51,9 @@ integration MyApp.Metrics.Cache, cache_name: :my_cache
 | `:requires` | modules that must exist; missing ones produce one clear error at boot |
 | `:doc` | module-level description |
 
-`requires:` replaces prom_ex's pattern of wrapping the entire module in
-`if Code.ensure_loaded?(Dep) do ... else <stub module> end`. Declare the
+`requires:` is the declarative form of wrapping the whole module in
+`if Code.ensure_loaded?(Dep) do ... else <stub module> end`, which is the usual
+way to make a plugin tolerate a missing optional dependency. Declare the
 dependency; do not wrap the module.
 
 ## `option`
@@ -139,7 +140,7 @@ The MFA returns:
 
 Polled metrics write straight into storage. There is no `:telemetry` round trip,
 which removes an event dispatch, a measurements map and a metadata map per
-metric per poll compared with the `telemetry_poller` pattern prom_ex uses.
+metric per poll compared with the usual `telemetry_poller` pattern.
 
 A raising MFA is logged at most once a minute and keeps running, rather than
 being detached.

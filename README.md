@@ -3,15 +3,19 @@
 [![CI](https://github.com/nyo16/caliper/actions/workflows/ci.yml/badge.svg)](https://github.com/nyo16/caliper/actions/workflows/ci.yml)
 [![Hex.pm](https://img.shields.io/hexpm/v/caliper.svg)](https://hex.pm/packages/caliper)
 [![Docs](https://img.shields.io/badge/hex-docs-blue.svg)](https://hexdocs.pm/caliper)
-[![License](https://img.shields.io/hexpm/l/caliper.svg)](https://github.com/nyo16/caliper/blob/main/LICENSE)
+[![License](https://img.shields.io/hexpm/l/caliper.svg)](https://github.com/nyo16/caliper/blob/master/LICENSE)
 
 Fast, declarative telemetry metrics for the BEAM. One storage, many sinks:
 Prometheus, OpenTelemetry (OTLP), StatsD.
 
-Caliper is a from-scratch replacement for [`prom_ex`](https://github.com/akoutmos/prom_ex).
-It keeps the one thing that ecosystem got right — libraries emit `:telemetry`
-events and know nothing about metrics backends — and replaces everything built
-on top of it.
+Elixir already has good answers here.
+[`prom_ex`](https://github.com/akoutmos/prom_ex) made per-library
+instrumentation and curated Grafana dashboards a normal thing to expect, and
+[`peep`](https://github.com/rkallos/peep) showed how far lock-free BEAM
+primitives can take a metrics backend. Caliper is a third point in that design
+space, built around two bets: that instrumentation should be *declared* rather
+than assembled, and that the declaration should be rich enough to drive
+storage layout, cardinality limits, dashboards and docs from one source.
 
 > **The name.** A caliper is the instrument you reach for when a ruler is not
 > precise enough: it measures without deforming what it measures, and it reads
@@ -66,7 +70,12 @@ prefix, so that counter scrapes as `my_app_signups_total`.
 [dashboards](docs/dashboards.md) · [operations](docs/operations.md) ·
 [design](docs/design.md)
 
-## Why
+## Design comparison
+
+Where the three libraries sit, mechanically. Every row is a deliberate
+trade-off, not a scoreboard: prom_ex optimizes for breadth of ready-made
+dashboards, peep for a small and predictable core, Caliper for pushing work to
+compile time.
 
 | | prom_ex | peep | Caliper |
 |---|---|---|---|
@@ -74,13 +83,22 @@ prefix, so that counter scrapes as `my_app_signups_total`.
 | Tag extraction | an anonymous closure per metric per event | shared closure per event | a compiled tuple builder, shared per event |
 | Unit conversion | a closure + a boxed float per event | same, then `round/1` | once, at export |
 | Scalar storage | ETS `set`, map inside the key | ETS striped by scheduler, map inside the key | `:counters` slab; arithmetic index when tags are enumerated |
-| Distributions | one `duplicate_bag` row **per observation** | fixed buckets in `:atomics`, integer-rounded sum | base-2 exponential in `:atomics`, exact sum, min/max |
-| Scrape | sorts every raw sample, two `GenServer.call`s | `tab2list` per scheduler, re-renders every label | walks a catalog, reads integers, pre-rendered labels |
-| Cardinality control | none | `prune_tags/2` | declared domains, `max_series` + overflow series |
+| Distributions | one `duplicate_bag` row per observation, aggregated at scrape | fixed buckets in `:atomics`, integer-rounded sum | base-2 exponential in `:atomics`, exact sum, min/max |
+| Scrape | sorts the raw samples, two `GenServer.call`s | `tab2list` per scheduler, re-renders every label | walks a catalog, reads integers, pre-rendered labels |
+| Cardinality control | left to the caller | `prune_tags/2` | declared domains, `max_series` + overflow series |
 | Sinks | Prometheus text | Prometheus text, StatsD | Prometheus text, OTLP, StatsD — one storage |
 | Integrations | 10 | — | 23 |
-| Dashboards | ~440 KB of hand-maintained JSON | — | generated from the declarations |
+| Dashboards | curated per plugin, hand-tuned JSON | — | generated from the declarations |
 | Docs | hand-written | — | generated from the declarations |
+
+The prom_ex column describes it together with
+`telemetry_metrics_prometheus_core`, the backend it delegates storage and
+exposition to; most of the mechanics in those rows belong to that library
+rather than to prom_ex itself.
+
+Hand-tuned dashboards are a real advantage of prom_ex's approach, not only a
+maintenance cost: a human can lay out a panel that no generator would infer.
+Caliper trades that for dashboards that cannot go stale.
 
 Details and measurements: [docs/design.md](docs/design.md).
 
@@ -106,17 +124,22 @@ Allocation per iteration, net of baseline:
 |---|---|---|---|---|
 | **0.06 KB** | 0.28 KB | 0.63 KB | 1.72 KB | 2.49 KB |
 
-The right-hand column is the one that matters. Contention is where ETS-backed
-designs fall over: TMPC goes from 1.83 µs to **83.1 µs** under ten writers on
-one hot series — a **45x** degradation — because every observation takes a
-bucket lock on one shared table. The comparable Caliper path (telemetry,
-enumerated tags) goes 0.92 µs → 2.29 µs, **2.5x**, because
+The right-hand column is the interesting one, and it is a story about
+contention rather than about any library being careless. A single shared ETS
+table is a perfectly reasonable design until many schedulers write the same
+key: TMPC goes from 1.83 µs to 83.1 µs under ten writers on one hot series,
+because every observation takes the same bucket lock. The comparable Caliper
+path (telemetry, enumerated tags) goes 0.92 µs → 2.29 µs, because
 `:counters.new(n, [:write_concurrency])` gives each scheduler its own cell and
 sums them only at export.
 
-peep already solved this with per-scheduler striping and degrades gracefully
-too (1.5x); the difference there is allocation and distribution fidelity, not
-contention.
+peep reached the same conclusion first, with per-scheduler striping, and holds
+up just as well (1.5x). Against peep the difference is not contention at all —
+it is allocation per event and distribution fidelity, since peep rounds
+histogram sums to integers.
+
+Single-writer, the three are within roughly 2x of each other, which is the
+regime most applications actually run in.
 
 ### Export
 
@@ -139,16 +162,21 @@ the OTLP sink has no such cost: it ships the dense array as-is.
   mixed-radix index into one `:counters` slab, so recording is an arithmetic
   index plus one `:counters.add/3`. No lookup, no term copy, no lock.
 * **Distributions in `:atomics`.** One preallocated array per series, indexed
-  by the IEEE exponent of the value. prom_ex's backend writes one
-  `duplicate_bag` row *per observation* and sorts them all at scrape, which is
-  why it needs a cron flusher to stay alive.
+  by the IEEE exponent of the value, so a distribution costs the same as a
+  counter. Keeping raw samples and aggregating at scrape time — the
+  `telemetry_metrics_prometheus_core` approach — gives exact quantiles at any
+  boundary, at the cost of a scrape that scales with traffic rather than with
+  series count. Pre-bucketing is the opposite trade.
 * **Nothing boxed per event.** Unit conversion, label rendering and bucket
   bounds are resolved at compile or registration time, not per observation —
   including the export-scale bias folded into the histogram index, so storage
   stays integer and export stays exact.
 * **Tags extracted once.** A block's tags are declared once and shared by every
-  metric in it. prom_ex calls `Phoenix.Router.route_info/4` three times per
-  request because each metric carries its own closure.
+  metric in it. Because `Telemetry.Metrics` describes a metric in isolation,
+  each one carries its own `tag_values` closure and three HTTP metrics resolve
+  the same route three times. Sharing the extractor is the main reason the
+  declarative form is also the faster one — it is a consequence of the
+  grouping, not of anyone writing slow code.
 
 ### Correctness under failure
 
@@ -192,7 +220,7 @@ Twenty-three, each with a generated reference page in
 | **Jobs** | `Oban`, `Broadway`, `Quantum` |
 | **Platform** | `Beam`, `Logger`, `Distribution`, `Allocators`, `System` |
 
-The platform set is the part that does not exist elsewhere:
+The platform set covers signals no other BEAM metrics library exports today:
 
 * **`Logger`** — log volume by level, from a `:logger` handler that does one
   `:counters.add/3` per event. `rate(log_events_total{level="error"}[5m])` turns
@@ -208,11 +236,13 @@ The platform set is the part that does not exist elsewhere:
 * **`Beam`** — including scheduler utilization split by normal / dirty_cpu /
   dirty_io, which is the only correct source of BEAM CPU usage.
 
-`Req` is the other gap. Req emits no telemetry at all and points users at
-`Finch.Telemetry`, which sees one wire attempt — so a call that retries three
-times appears as four unrelated fast requests, with no status at all on HTTP/2.
-`Caliper.Req.attach/2` adds the missing span, and the two integrations together
-make the retry rate a single query:
+`Req` is the other gap, and an understandable one: Req delegates transport to
+Finch and points users at `Finch.Telemetry`, which is the right place for
+*wire* metrics. It is one layer too low for call metrics, though — retries and
+redirects happen above it, so a call that retries three times appears as four
+unrelated fast requests, and HTTP/2 reports no status at all.
+`Caliper.Req.attach/2` adds the call-level span, and the two integrations
+together make the retry rate a single query:
 
 ```promql
 rate(my_app_finch_requests_total[5m]) / rate(my_app_req_requests_total[5m])
@@ -307,6 +337,19 @@ are settled and covered by tests; the surface most likely to move before
 likely to prove it incomplete. Breaking changes will be listed in
 [CHANGELOG.md](CHANGELOG.md).
 
+## Acknowledgements
+
+- [`prom_ex`](https://github.com/akoutmos/prom_ex) by Alex Koutmos, for
+  establishing that a metrics library should ship instrumentation *and* the
+  dashboards to read it. Several Caliper integrations measure what its plugins
+  measure, because those were the right things to measure.
+- [`peep`](https://github.com/rkallos/peep) by Richard Kallos, for showing that
+  `:atomics` and per-scheduler striping belong under a BEAM metrics backend.
+- [`telemetry`](https://github.com/beam-telemetry/telemetry) and
+  [`telemetry_metrics`](https://github.com/beam-telemetry/telemetry_metrics),
+  which are why a library can be instrumented once and measured by anything.
+
 ## License
 
-MIT — see [LICENSE](https://github.com/nyo16/caliper/blob/main/LICENSE).
+Apache License 2.0 — see
+[LICENSE](https://github.com/nyo16/caliper/blob/master/LICENSE).

@@ -10,13 +10,15 @@ defmodule Caliper.Sink.OTLP do
 
   ## Why this exists
 
-  There is no high-performance OTLP metrics path on the BEAM today. The official
-  `opentelemetry_experimental` SDK has no exponential-histogram aggregation at
-  all, `term_to_binary/1`s the attribute map on every measurement, and stores
-  state in a shared `set` with no `write_concurrency`. The community bridges
-  (`otel_metric_exporter`, `otelot`, `otel_bridge`) all translate
-  `Telemetry.Metrics` definitions through generated protobuf structs, and none
-  of them support `ExponentialHistogram` either.
+  OTLP metrics on the BEAM are still early. The official SDK is published as
+  `opentelemetry_experimental` and says so: at 0.6.0 it implements Sum,
+  LastValue and explicit histograms but no exponential-histogram aggregation,
+  and its hot path `term_to_binary/1`s the attribute map per measurement and
+  keeps state in a shared `set` without `write_concurrency`. Its lock-free
+  generation counter for delta resets is a genuinely good idea, and Caliper
+  borrows the shape of it. The community bridges (`otel_metric_exporter`,
+  `otelot`, `otel_bridge`) translate `Telemetry.Metrics` definitions through
+  generated protobuf structs; none support `ExponentialHistogram` yet either.
 
   Caliper stores distributions as base-2 exponential histograms already, so OTLP
   export is lossless and almost free: the dense `:atomics` array *is* the OTLP

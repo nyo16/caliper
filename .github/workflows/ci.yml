@@ -2,10 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [master]
     tags: ["v*"]
   pull_request:
-    branches: [main, master]
+    branches: [master]
   schedule:
     # Weekly sweep catches newly published Hex advisories and newest-dep breaks
     # on a repo that may otherwise sit untouched for weeks.
