@@ -1,9 +1,7 @@
 # Caliper
 
 [![CI](https://github.com/nyo16/caliper/actions/workflows/ci.yml/badge.svg)](https://github.com/nyo16/caliper/actions/workflows/ci.yml)
-[![Hex.pm](https://img.shields.io/hexpm/v/caliper.svg)](https://hex.pm/packages/caliper)
-[![Docs](https://img.shields.io/badge/hex-docs-blue.svg)](https://hexdocs.pm/caliper)
-[![License](https://img.shields.io/hexpm/l/caliper.svg)](https://github.com/nyo16/caliper/blob/master/LICENSE)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/nyo16/caliper/blob/master/LICENSE)
 
 Fast, declarative telemetry metrics for the BEAM. One storage, many sinks:
 Prometheus, OpenTelemetry (OTLP), StatsD.
@@ -26,9 +24,11 @@ storage layout, cardinality limits, dashboards and docs from one source.
 
 ## Installation
 
+Not published to Hex yet. Depend on the repository:
+
 ```elixir
 def deps do
-  [{:caliper, "~> 0.1.0"}]
+  [{:caliper, github: "nyo16/caliper", tag: "v0.1.0"}]
 end
 ```
 
@@ -87,7 +87,7 @@ compile time.
 | Scrape | sorts the raw samples, two `GenServer.call`s | `tab2list` per scheduler, re-renders every label | walks a catalog, reads integers, pre-rendered labels |
 | Cardinality control | left to the caller | `prune_tags/2` | declared domains, `max_series` + overflow series |
 | Sinks | Prometheus text | Prometheus text, StatsD | Prometheus text, OTLP, StatsD — one storage |
-| Integrations | 10 | — | 23 |
+| Integrations | 10 | — | 26 |
 | Dashboards | curated per plugin, hand-tuned JSON | — | generated from the declarations |
 | Docs | hand-written | — | generated from the declarations |
 
@@ -109,37 +109,42 @@ Full tables, method and caveats in [bench/README.md](bench/README.md).
 
 ### Recording
 
+Medians, both columns from the same run so they can be compared.
+
 | Scenario | 1 series | 10 writers, 1 hot series |
 |---|---|---|
-| Caliper, hoisted handle | **0.29 µs** | **1.33 µs** |
-| Caliper, telemetry + enumerated tags | 0.92 µs | 2.29 µs |
-| Caliper, telemetry + dynamic tags | 1.21 µs | 2.96 µs |
-| peep (Striped) | 1.54 µs | 1.79 µs |
-| peep (ETS) | 1.50 µs | 32.2 µs |
-| telemetry_metrics_prometheus_core | 1.83 µs | 83.1 µs |
+| Caliper, hoisted handle | **0.33 µs** | **1.38 µs** |
+| Caliper, telemetry + enumerated tags | 1.04 µs | 2.46 µs |
+| Caliper, telemetry + dynamic tags | 1.21 µs | 3.17 µs |
+| peep (Striped) | 1.58 µs | 1.92 µs |
+| peep (ETS) | 1.54 µs | 46.5 µs |
+| telemetry_metrics_prometheus_core | 1.83 µs | 59.9 µs |
 
 Allocation per iteration, net of baseline:
 
 | handle | dense | sparse | TMPC | peep |
 |---|---|---|---|---|
-| **0.06 KB** | 0.28 KB | 0.63 KB | 1.72 KB | 2.49 KB |
+| **0.06 KB** | 0.30 KB | 0.66 KB | 1.72 KB | 1.98 KB |
 
 The right-hand column is the interesting one, and it is a story about
 contention rather than about any library being careless. A single shared ETS
 table is a perfectly reasonable design until many schedulers write the same
-key: TMPC goes from 1.83 µs to 83.1 µs under ten writers on one hot series,
-because every observation takes the same bucket lock. The comparable Caliper
-path (telemetry, enumerated tags) goes 0.92 µs → 2.29 µs, because
+key: TMPC goes from 1.83 µs to 59.9 µs under ten writers on one hot series,
+and peep's ETS storage from 1.54 µs to 46.5 µs, because every observation
+takes the same bucket lock. The comparable Caliper path (telemetry,
+enumerated tags) goes 1.04 µs → 2.46 µs, because
 `:counters.new(n, [:write_concurrency])` gives each scheduler its own cell and
 sums them only at export.
 
-peep reached the same conclusion first, with per-scheduler striping, and holds
-up just as well (1.5x). Against peep the difference is not contention at all —
-it is allocation per event and distribution fidelity, since peep rounds
-histogram sums to integers.
+peep reached the same conclusion first, and its **Striped** storage is the
+best of all of them under contention — 1.92 µs, ahead of Caliper's 2.46 µs.
+Against peep the difference is not contention: it is allocation per event, and
+distribution fidelity, since peep rounds histogram sums to integers.
 
 Single-writer, the three are within roughly 2x of each other, which is the
-regime most applications actually run in.
+regime most applications actually run in. The telemetry-driven paths include
+one `:persistent_term` read per event — about 42 ns, measured directly — to
+look up the metric plan; the hoisted-handle path skips it.
 
 ### Export
 
@@ -209,7 +214,7 @@ in an integration and recorded by the handler.
 
 ## Integrations
 
-Twenty-three, each with a generated reference page in
+Twenty-six, each with a generated reference page in
 [docs/integrations/](docs/integrations/README.md).
 
 | | |
@@ -218,7 +223,37 @@ Twenty-three, each with a generated reference page in
 | **Data** | `Ecto`, `DBConnection`, `Redix`, `Cachex`, `Nebulex` |
 | **Clients** | `Req`, `Finch`, `Tesla`, `Swoosh` |
 | **Jobs** | `Oban`, `Broadway`, `Quantum` |
+| **AI** | `ReqLLM`, `LangChain`, `Nous` |
 | **Platform** | `Beam`, `Logger`, `Distribution`, `Allocators`, `System` |
+
+### LLM metrics
+
+The three AI integrations export the signals an LLM bill and an LLM SLO are
+made of: latency, time-to-first-token, prompt and completion tokens, cache
+reads and writes, and cost where the library computes it — segmented by
+provider and model.
+
+Two things make them harder than they look, and both are handled:
+
+* **Tokens live in metadata, not measurements.** Every one of the three puts
+  counts in the metadata map, so each token metric reads metadata through a
+  `measure:` function. A provider that reports no usage records *nothing*
+  rather than zero, because a zero would claim the call was free.
+* **A failed LLM call usually does not raise.** LangChain returns
+  `{:error, %LangChainError{}}` and fires `:stop`, not `:exception`. The
+  `result` tag on `langchain_llm_calls_total` is the error rate; an
+  exception-only metric would report a perfect success rate through an outage.
+
+Per-chunk events are never attached. `req_llm`'s
+`[:req_llm, :reasoning, :update]` fires on every change of the reasoning-token
+count during a stream, and LangChain's `:on_llm_new_delta` fires per chunk —
+both are thousands of events per response, and both are skipped in favour of
+the once-per-call events that carry the same conclusion.
+
+Nous emits 77 telemetry events across 65 names; the integration attaches to
+**eleven**. `[:nous, :provider, :request, *]` duplicates
+`[:nous, :agent, :model, *]` for the same HTTP call with less information, so
+attaching both would double-count every token.
 
 The platform set covers signals no other BEAM metrics library exports today:
 
@@ -236,7 +271,7 @@ The platform set covers signals no other BEAM metrics library exports today:
 * **`Beam`** — including scheduler utilization split by normal / dirty_cpu /
   dirty_io, which is the only correct source of BEAM CPU usage.
 
-`Req` is the other gap, and an understandable one: Req delegates transport to
+`Req` is a gap of the same kind, and an understandable one: Req delegates transport to
 Finch and points users at `Finch.Telemetry`, which is the right place for
 *wire* metrics. It is one layer too low for call metrics, though — retries and
 redirects happen above it, so a call that retries three times appears as four
@@ -331,11 +366,14 @@ CI runs all of these plus three that only fail somewhere else:
 Requires Elixir 1.17+, OTP 26+, and `:telemetry` 1.4+ (for
 `:telemetry.persist/0`).
 
-`0.1.0` is the first release. The DSL, the storage layout and the three sinks
-are settled and covered by tests; the surface most likely to move before
-`1.0` is the sink behaviour, since adding a fourth sink is the thing most
-likely to prove it incomplete. Breaking changes will be listed in
-[CHANGELOG.md](CHANGELOG.md).
+`0.1.0` is tagged but **not published to Hex**, and the repository is private.
+The DSL, the storage layout and the three sinks are settled and covered by
+tests; the surface most likely to move before `1.0` is the sink behaviour,
+since adding a fourth sink is the thing most likely to prove it incomplete.
+Breaking changes will be listed in [CHANGELOG.md](CHANGELOG.md).
+
+CI will not publish on a tag until the repository variable `HEX_PUBLISH` is
+set to `true`, so tagging stays free until you decide to release.
 
 ## Acknowledgements
 

@@ -25,7 +25,7 @@ defmodule Caliper.Handler do
 
   alias Caliper.Store
 
-  Record.defrecord(:hconf, [:plan_name, :plan, :tag_fns, :entries])
+  Record.defrecord(:hconf, [:plan_name, :tag_fns, :entries])
   Record.defrecord(:entry, [:metric, :tag_idx, :measure, :keep, :counter?])
 
   @doc """
@@ -37,7 +37,9 @@ defmodule Caliper.Handler do
   """
   @spec attach(atom(), [Caliper.Metric.t()]) :: :ok
   def attach(name, metrics) do
-    plan = Caliper.Plan.fetch!(name)
+    # Fetched only to fail fast at boot if the plan was never stored; the
+    # handler reads it per event rather than carrying a copy.
+    _ = Caliper.Plan.fetch!(name)
 
     metrics
     |> Enum.filter(& &1.event)
@@ -48,7 +50,7 @@ defmodule Caliper.Handler do
           {__MODULE__, name, event},
           event,
           &__MODULE__.handle/4,
-          build_config(name, plan, event_metrics)
+          build_config(name, event_metrics)
         )
     end)
 
@@ -65,7 +67,7 @@ defmodule Caliper.Handler do
     :ok
   end
 
-  defp build_config(name, plan, metrics) do
+  defp build_config(name, metrics) do
     # Metrics sharing a tag spec share an extractor and a result slot.
     specs = metrics |> Enum.map(& &1.tag_source) |> Enum.uniq()
     tag_fns = specs |> Enum.map(&Caliper.Tags.compile/1) |> List.to_tuple()
@@ -81,17 +83,38 @@ defmodule Caliper.Handler do
         )
       end)
 
-    hconf(plan_name: name, plan: plan, tag_fns: tag_fns, entries: entries)
+    hconf(plan_name: name, tag_fns: tag_fns, entries: entries)
   end
 
+  # The plan is read here rather than carried in the config, and that is a
+  # memory decision, not a style one.
+  #
+  # `:telemetry.persist/0` compiles the whole handler table — every handler's
+  # config included — into a module and loads it. A config that embeds the
+  # plan therefore writes one copy of every metric in the reporter into that
+  # module *per attached event*. An integration with a dozen events pays a
+  # dozen copies, and each reporter start loads a new version of the module,
+  # so the literal area grows by megabytes per start and is only reclaimed on
+  # a purge. A test suite that starts twenty reporters in one VM exhausts
+  # `literal_alloc` and takes the node down.
+  #
+  # `:persistent_term.get/1` is a lock-free read of a shared term — no copy
+  # onto the caller's heap — and it happens once per event, not once per
+  # metric, so a block of six metrics pays for it once.
   @doc false
   def handle(
         _event,
         measurements,
         metadata,
-        hconf(plan: plan, tag_fns: tag_fns, entries: entries)
+        hconf(plan_name: name, tag_fns: tag_fns, entries: entries)
       ) do
-    dispatch(entries, measurements, metadata, plan, compute_tags(tag_fns, metadata))
+    dispatch(
+      entries,
+      measurements,
+      metadata,
+      Caliper.Plan.fetch!(name),
+      compute_tags(tag_fns, metadata)
+    )
   end
 
   # Unrolled for the common arities; a shared event rarely carries more than a

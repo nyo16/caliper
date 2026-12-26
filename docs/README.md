@@ -14,7 +14,7 @@ Fast, declarative telemetry metrics for the BEAM. One storage, many sinks.
 
 | | |
 |---|---|
-| [integrations/](integrations/README.md) | the 23 integrations that ship, one generated page each |
+| [integrations/](integrations/README.md) | the 26 integrations that ship, one generated page each |
 | [sinks.md](sinks.md) | Prometheus, OTLP, StatsD, and writing your own |
 | [dashboards.md](dashboards.md) | Grafana dashboards generated from the declarations |
 | [operations.md](operations.md) | the local stack, scraping, debugging cardinality, migrating from prom_ex |

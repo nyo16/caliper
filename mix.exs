@@ -71,6 +71,14 @@ defmodule Caliper.MixProject do
       {:phoenix_live_view, ">= 0.20.0", optional: true},
       {:oban, ">= 2.15.0", optional: true},
 
+      # AI/LLM. Each pins the release that stabilized the telemetry the
+      # matching integration reads: req_llm 1.18 (V1 telemetry contract),
+      # langchain 0.9 (`tools_count` rename + usage on `:stop`), nous 0.20
+      # (`agent_name` rename + the model/tool_call spans).
+      {:req_llm, ">= 1.18.0", optional: true},
+      {:langchain, ">= 0.9.0", optional: true},
+      {:nous, ">= 0.20.0", optional: true},
+
       # Dev/test only.
       {:cowboy_telemetry, "~> 0.4", only: [:dev, :test]},
       {:tesla, "~> 1.14", only: [:dev, :test]},

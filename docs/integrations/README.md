@@ -21,14 +21,17 @@ Writing your own: [../writing-integrations.md](../writing-integrations.md).
 | [Ecto](ecto.md) | `:ecto` | `Ecto` | 6 |
 | [Finch](finch.md) | `:finch` | `Finch` | 11 |
 | [Plug](http.md) | `:http` | `Plug` | 4 |
+| [LangChain](langchain.md) | `:langchain` | `LangChain.Telemetry` | 12 |
 | [PhoenixLiveView](live_view.md) | `:live_view` | `Phoenix.LiveView` | 9 |
 | [Logger](logger.md) | `:logger` | nothing — always available | 1 |
 | [Nebulex](nebulex.md) | `:nebulex` | `Nebulex` | 8 |
+| [Nous](nous.md) | `:nous` | `Nous.Telemetry` | 24 |
 | [Oban](oban.md) | `:oban` | `Oban` | 7 |
 | [Phoenix](phoenix.md) | `:phoenix` | `Phoenix` | 11 |
 | [Quantum](quantum.md) | `:quantum` | `Quantum` | 7 |
 | [Redix](redix.md) | `:redix` | `Redix` | 10 |
 | [Req](req.md) | `:req` | `Req` | 6 |
+| [ReqLLM](req_llm.md) | `:req_llm` | `ReqLLM` | 13 |
 | [Swoosh](swoosh.md) | `:swoosh` | `Swoosh` | 9 |
 | [System](system.md) | `:system` | nothing — always available | 5 |
 | [Tesla](tesla.md) | `:tesla` | `Tesla` | 4 |

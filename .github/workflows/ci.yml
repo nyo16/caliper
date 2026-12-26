@@ -454,7 +454,15 @@ jobs:
         coverage,
         dialyzer
       ]
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Two conditions, not one. A `v*` tag is how you *mark* a release, and
+    # tagging must stay cheap: while the project is private and unpublished, a
+    # tag push should build and verify, never publish.
+    #
+    # Publishing therefore also requires the repository variable
+    # `HEX_PUBLISH` to be `true` (Settings → Secrets and variables → Actions →
+    # Variables). Until someone sets it, this job is skipped and the tag is
+    # just a tag.
+    if: startsWith(github.ref, 'refs/tags/v') && vars.HEX_PUBLISH == 'true'
     # HEX_API_KEY lives in the `hex` environment, not in repo secrets, so only
     # this job can read it.
     environment: hex
