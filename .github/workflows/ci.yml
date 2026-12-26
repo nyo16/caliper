@@ -263,6 +263,15 @@ jobs:
       - run: mix deps.get
       - run: mix deps.compile
       - run: mix compile
+
+      # `Caliper.Integrations.Distribution` is tested against a real peer
+      # node, and `:net_kernel.start/2` needs a running EPMD — the VM only
+      # spawns one when it boots with `-name`/`-sname`, which `mix test` does
+      # not. Without this the distribution tests skip and that integration
+      # goes unexercised.
+      - name: Start EPMD for the distribution tests
+        run: epmd -daemon
+
       - run: mix test
 
   # Elixir and OTP release candidates, so a breaking change lands as a yellow
@@ -389,6 +398,7 @@ jobs:
       - run: mix deps.get
       - run: mix deps.compile
       - run: mix compile
+      - run: epmd -daemon
 
       # Built-in ExUnit cover tool — no extra dependency. The threshold lives
       # in `test_coverage:` in mix.exs, so `mix test --cover` behaves the same

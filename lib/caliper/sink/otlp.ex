@@ -491,6 +491,12 @@ defmodule Caliper.Sink.OTLP do
   defp compress(body, :gzip, headers),
     do: {:zlib.gzip(body), [{"content-encoding", "gzip"} | headers]}
 
+  # `:zstd` ships with OTP 28; on anything older the module simply is not
+  # there. The branch below already falls back to gzip at runtime, so the
+  # only thing to suppress is the compile-time reference — without this,
+  # `--warnings-as-errors` fails the build on every supported OTP under 28,
+  # which is most of the support matrix.
+  @compile {:no_warn_undefined, :zstd}
   defp compress(body, :zstd, headers) do
     if Code.ensure_loaded?(:zstd) do
       {:zstd.compress(body), [{"content-encoding", "zstd"} | headers]}
