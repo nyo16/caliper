@@ -64,6 +64,16 @@ jobs:
           otp-version: ${{ env.OTP_VERSION }}
 
       - run: mix deps.get --only prod
+
+      # Dependencies must be compiled *normally* first. `--no-optional-deps`
+      # applies to the whole build, and third-party packages have optional
+      # dependencies of their own — `:ecto_sql` legitimately needs `:ecto`,
+      # and fails to compile without it, which says nothing about this
+      # library.
+      - run: mix deps.compile
+      # The flag does not *load* optional dependencies, so even though they
+      # are compiled above, a compile-time reference to one from `lib/` is
+      # still an error here. That is the property being tested.
       - run: mix compile --no-optional-deps --warnings-as-errors
 
   format:
