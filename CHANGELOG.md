@@ -6,6 +6,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: the floor is now Elixir 1.19 and OTP 28**, up from 1.17 / 26.
+  The OTLP sink compresses with `:zstd`, which is stdlib only from OTP 28; it
+  previously probed for the module and fell back to gzip, and that fallback
+  is now dead code and removed.
+
+### Fixed
+
+- `--warnings-as-errors` failed to compile on any OTP below 28, because the
+  `:zstd` reference in the OTLP sink warns there even though the call was
+  guarded at runtime. Resolved by the floor above.
+- The `Distribution` tests failed wherever EPMD was not already running:
+  `:net_kernel.start/2` needs it and will not start one, since the VM only
+  spawns EPMD when it boots with `-name`/`-sname`, which `mix test` does not.
+  CI now starts it, and the tests start it themselves and report a visible
+  skip if distribution is still unavailable.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

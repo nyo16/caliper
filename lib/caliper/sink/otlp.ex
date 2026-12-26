@@ -51,7 +51,7 @@ defmodule Caliper.Sink.OTLP do
       notably the OpenTelemetry Collector's `prometheus` text exporter, which
       drops them because the text exposition format cannot represent a native
       histogram.
-    * `:compression` — `:gzip` (default), `:zstd` (OTP 28+), or `:none`.
+    * `:compression` — `:gzip` (default), `:zstd`, or `:none`.
     * `:timeout` — request timeout, default 10_000.
   """
 
@@ -491,13 +491,10 @@ defmodule Caliper.Sink.OTLP do
   defp compress(body, :gzip, headers),
     do: {:zlib.gzip(body), [{"content-encoding", "gzip"} | headers]}
 
-  defp compress(body, :zstd, headers) do
-    if Code.ensure_loaded?(:zstd) do
-      {:zstd.compress(body), [{"content-encoding", "zstd"} | headers]}
-    else
-      compress(body, :gzip, headers)
-    end
-  end
+  # `:zstd` is stdlib from OTP 28, which is this library's floor, so there is
+  # no version in which it has to be probed for or fallen back from.
+  defp compress(body, :zstd, headers),
+    do: {:zstd.compress(body), [{"content-encoding", "zstd"} | headers]}
 
   # A dedicated `:httpc` profile keeps metric exports out of the default
   # connection pool, so a slow collector cannot starve the application's own

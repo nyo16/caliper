@@ -363,8 +363,9 @@ CI runs all of these plus three that only fail somewhere else:
 
 ## Status
 
-Requires Elixir 1.17+, OTP 26+, and `:telemetry` 1.4+ (for
-`:telemetry.persist/0`).
+Requires Elixir 1.19+, OTP 28+, and `:telemetry` 1.4+ (for
+`:telemetry.persist/0`). OTP 28 is the floor because the OTLP sink compresses
+with `:zstd`, which arrived in that release.
 
 `0.2.0` is tagged but **not yet published to Hex**, so depend on the tag.
 The DSL, the storage layout and the three sinks are settled and covered by

@@ -16,8 +16,8 @@ permissions:
 
 env:
   MIX_ENV: test
-  ELIXIR_VERSION: "1.18.3"
-  OTP_VERSION: "27.2"
+  ELIXIR_VERSION: "1.19"
+  OTP_VERSION: "28"
 
 jobs:
   compile:
@@ -64,6 +64,16 @@ jobs:
           otp-version: ${{ env.OTP_VERSION }}
 
       - run: mix deps.get --only prod
+
+      # Dependencies must be compiled *normally* first. `--no-optional-deps`
+      # applies to the whole build, and third-party packages have optional
+      # dependencies of their own — `:ecto_sql` legitimately needs `:ecto`,
+      # and fails to compile without it, which says nothing about this
+      # library.
+      - run: mix deps.compile
+      # The flag does not *load* optional dependencies, so even though they
+      # are compiled above, a compile-time reference to one from `lib/` is
+      # still an error here. That is the property being tested.
       - run: mix compile --no-optional-deps --warnings-as-errors
 
   format:
@@ -231,17 +241,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The floor mix.exs admits (`elixir: "~> 1.17"`). A consumer on the
-          # oldest supported pair must get a working library, and `:counters`
-          # / `:atomics` behaviour has shifted across OTP majors.
-          - elixir: "1.17.3"
-            otp: "26.2"
-          - elixir: "1.18.3"
-            otp: "27.2"
-          - elixir: "1.18.3"
-            otp: "28"
+          # The floor mix.exs admits (`elixir: "~> 1.19"`), with OTP 28 as the
+          # hard minimum: the OTLP sink compresses with `:zstd`, which is
+          # stdlib only from OTP 28. A consumer on the oldest supported pair
+          # must get a working library.
           - elixir: "1.19"
             otp: "28"
+          # The newest pair, where `:counters` and `:atomics` behaviour has
+          # shifted across OTP majors before.
+          - elixir: "1.20"
+            otp: "29"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
@@ -263,6 +272,15 @@ jobs:
       - run: mix deps.get
       - run: mix deps.compile
       - run: mix compile
+
+      # `Caliper.Integrations.Distribution` is tested against a real peer
+      # node, and `:net_kernel.start/2` needs a running EPMD — the VM only
+      # spawns one when it boots with `-name`/`-sname`, which `mix test` does
+      # not. Without this the distribution tests skip and that integration
+      # goes unexercised.
+      - name: Start EPMD for the distribution tests
+        run: epmd -daemon
+
       - run: mix test
 
   # Elixir and OTP release candidates, so a breaking change lands as a yellow
@@ -389,6 +407,7 @@ jobs:
       - run: mix deps.get
       - run: mix deps.compile
       - run: mix compile
+      - run: epmd -daemon
 
       # Built-in ExUnit cover tool — no extra dependency. The threshold lives
       # in `test_coverage:` in mix.exs, so `mix test --cover` behaves the same

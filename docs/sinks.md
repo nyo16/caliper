@@ -73,7 +73,7 @@ Push over OTLP/HTTP + protobuf.
 | `:export_interval` | `10_000` | milliseconds |
 | `:temporality` | `:cumulative` | or `:delta` |
 | `:histograms` | `:exponential` | or `:explicit` |
-| `:compression` | `:gzip` | `:gzip`, `:zstd` (OTP 28+), `:none` |
+| `:compression` | `:gzip` | `:gzip`, `:zstd`, `:none` |
 | `:timeout` | `10_000` | request timeout |
 
 Environment variables honoured: `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`,
