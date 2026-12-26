@@ -129,6 +129,32 @@ Caliper stores the raw measurement and keeps the factor on the definition, so
 the observe path stays integer-only and allocation-light. A 300 µs request
 observed in milliseconds contributes exactly `0.3` to the sum.
 
+### Milliseconds, and what `promtool` thinks of them
+
+Every bundled integration defaults to `duration_unit: :millisecond`, so
+durations export as `_milliseconds`. Running the exposition through
+`promtool check metrics` reports:
+
+```
+my_app_http_duration_milliseconds use base unit "seconds" instead of "milliseconds"
+```
+
+That is a lint, not a parse error, and it is a deliberate disagreement.
+Prometheus convention is base units; BEAM durations arrive in native units
+that are milliseconds-shaped in practice, and every Elixir dashboard in
+circulation reads milliseconds. Exporting seconds by default would make the
+numbers unfamiliar to the people reading them.
+
+If you want a `promtool`-clean exposition, every integration takes the
+option, and the histogram window follows the unit automatically:
+
+```elixir
+integration Caliper.Integrations.Phoenix, duration_unit: :second
+```
+
+Do it consistently or not at all — mixing units across integrations makes a
+dashboard that silently compares seconds against milliseconds.
+
 ## Tags
 
 A metric's tags are a **closed, ordered** set declared up front. At runtime
