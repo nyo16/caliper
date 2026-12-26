@@ -16,6 +16,10 @@ defmodule Mix.Tasks.Caliper.Dashboard do
     * `--datasource UID` — pin a datasource uid instead of the portable
       `${DS_PROMETHEUS}` dashboard variable.
     * `--only a,b` / `--except a,b` — restrict the metric groups included.
+    * `--visible-variables N` — how many tag filters to show in the filter bar,
+      default 12. Every label still gets a variable so the queries resolve;
+      the rest are emitted hidden, because a reporter with two dozen
+      integrations otherwise fills half the viewport with filters.
     * `--compact` — emit minified JSON.
     * `--check` — write nothing; exit non-zero if the file on disk differs
       from what the declarations produce. A committed dashboard that no
@@ -37,7 +41,8 @@ defmodule Mix.Tasks.Caliper.Dashboard do
     only: :string,
     except: :string,
     compact: :boolean,
-    check: :boolean
+    check: :boolean,
+    visible_variables: :integer
   ]
 
   @impl Mix.Task
@@ -105,7 +110,8 @@ defmodule Mix.Tasks.Caliper.Dashboard do
       uid: Keyword.get(opts, :uid),
       datasource: Keyword.get(opts, :datasource),
       only: groups(Keyword.get(opts, :only)),
-      except: groups(Keyword.get(opts, :except))
+      except: groups(Keyword.get(opts, :except)),
+      visible_variables: Keyword.get(opts, :visible_variables)
     ]
     |> Enum.reject(fn {_k, v} -> is_nil(v) end)
   end

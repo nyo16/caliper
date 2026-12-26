@@ -235,6 +235,50 @@ defmodule Caliper.GrafanaTest do
         assert all =~ "#{variable["name"]}=~\"$#{variable["name"]}\""
       end
     end
+
+    # A reporter with two dozen integrations produces several dozen labels,
+    # and a filter bar that fills half the viewport is a dashboard nobody
+    # scrolls past. Rarely-used labels still get a variable — the queries
+    # reference them — but are emitted hidden.
+    test "the filter bar is capped while every variable still exists" do
+      dashboard = Caliper.Grafana.dashboard(Reporter, visible_variables: 2)
+      tags = tag_variables(dashboard)
+
+      assert length(Enum.filter(tags, &(&1["hide"] == 0))) == 2
+      assert Enum.any?(tags, &(&1["hide"] == 2)), "expected some variables to be hidden"
+
+      # Hidden is not absent: a query naming a variable that does not exist
+      # leaves `$foo` unresolved and the panel renders nothing.
+      all = Enum.join(exprs(dashboard), "\n")
+
+      for variable <- tags do
+        assert all =~ "#{variable["name"]}=~\"$#{variable["name"]}\""
+      end
+    end
+
+    test "the most widely shared labels are the visible ones" do
+      dashboard = Caliper.Grafana.dashboard(Reporter, visible_variables: 1)
+
+      [visible] = dashboard |> tag_variables() |> Enum.filter(&(&1["hide"] == 0))
+
+      # Counted by exported label key, which is what the variable is named
+      # after — two tags can sanitize to the same label.
+      counts =
+        Reporter
+        |> Caliper.Reporter.build_metrics([])
+        |> Enum.flat_map(fn metric -> Enum.map(metric.tags, &Caliper.Naming.label_key/1) end)
+        |> Enum.reject(&(&1 in ["job", "instance"]))
+        |> Enum.frequencies()
+
+      best = counts |> Map.values() |> Enum.max()
+      assert counts[visible["name"]] == best
+    end
+
+    defp tag_variables(dashboard) do
+      Enum.filter(dashboard["templating"]["list"], fn v ->
+        v["type"] in ["custom", "query"] and v["name"] not in ["job", "instance"]
+      end)
+    end
   end
 
   describe "unit mapping" do

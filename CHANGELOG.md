@@ -6,6 +6,43 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **AI/LLM integrations**: `Caliper.Integrations.ReqLLM`,
+  `Caliper.Integrations.LangChain` and `Caliper.Integrations.Nous`. Latency,
+  time-to-first-token, prompt/completion/cache tokens and cost, segmented by
+  provider and model.
+
+  All three carry token counts in telemetry *metadata* rather than
+  measurements, so the token metrics read metadata through a `measure:`
+  function; a provider that reports no usage records nothing rather than zero.
+
+  A failed LangChain call returns `{:error, _}` and fires `:stop`, never
+  `:exception`, so the error rate is the `result` tag on
+  `langchain_llm_calls_total`. Per-chunk events are not attached in any of the
+  three, and the Nous integration uses 11 of that library's 65 event names —
+  its provider span duplicates the agent model span for the same HTTP call.
+
+### Fixed
+
+- A reporter leaked roughly 68 MB of literal memory per start.
+  `:telemetry.persist/0` compiles every handler's config into a module, and
+  `Caliper.Handler` embedded the whole metric plan in each event's config — so
+  an integration with a dozen events wrote a dozen copies of every metric into
+  that module, and each reporter start loaded a new version. Starting twenty
+  reporters in one VM exhausted `literal_alloc` and took the node down.
+
+  The plan is now read from `:persistent_term` per event, which is what
+  `Caliper.inc/3` by name already did. Measured at 42 ns per event against a
+  917 ns six-metric dispatch; allocation per event is unchanged.
+
+### Changed
+
+- Benchmark figures in `README.md` re-measured in one consistent run. The
+  telemetry path reads 1.04 µs rather than 0.92 µs at one series, and peep's
+  striped storage is ahead of Caliper under ten-writer contention (1.92 µs vs
+  2.46 µs).
+
 ## [0.1.0] - 2026-12-26
 
 First release.

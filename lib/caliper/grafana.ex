@@ -56,6 +56,10 @@ defmodule Caliper.Grafana do
   @ds_variable "DS_PROMETHEUS"
   @default_datasource %{"type" => "prometheus", "uid" => "${#{@ds_variable}}"}
 
+  # Twelve filters plus job and instance fill about two rows at a typical
+  # width, which still leaves the first panels above the fold.
+  @default_visible_variables 12
+
   @doc "Builds the dashboard for a reporter as a map ready for `JSON.encode!/1`."
   @spec dashboard(module(), keyword()) :: map()
   def dashboard(reporter, opts \\ []) when is_atom(reporter) do
@@ -85,7 +89,15 @@ defmodule Caliper.Grafana do
       "timepicker" => %{},
       "links" => [],
       "annotations" => %{"list" => []},
-      "templating" => %{"list" => variables(metrics, datasource, ds_variable?)},
+      "templating" => %{
+        "list" =>
+          variables(
+            metrics,
+            datasource,
+            ds_variable?,
+            Keyword.get(opts, :visible_variables, @default_visible_variables)
+          )
+      },
       "panels" => panels
     }
   end
@@ -231,11 +243,11 @@ defmodule Caliper.Grafana do
 
   defp stringify_keys(map), do: Map.new(map, fn {k, v} -> {to_string(k), v} end)
 
-  defp variables(metrics, datasource, ds_variable?) do
+  defp variables(metrics, datasource, ds_variable?, visible) do
     base = [job_variable(datasource), instance_variable(datasource)]
     base = if ds_variable?, do: [datasource_variable() | base], else: base
 
-    base ++ tag_variables(metrics, datasource)
+    base ++ tag_variables(metrics, datasource, visible)
   end
 
   defp datasource_variable do
@@ -262,7 +274,19 @@ defmodule Caliper.Grafana do
     query_variable("instance", query, datasource)
   end
 
-  defp tag_variables(metrics, datasource) do
+  # Every label gets a variable, because every panel's query matches on its own
+  # labels and a missing variable would leave `$foo` unresolved. But a reporter
+  # with two dozen integrations produces several dozen labels, and a filter bar
+  # that fills half the viewport is a dashboard nobody scrolls past.
+  #
+  # So the widely-shared labels stay visible and the rest are emitted with
+  # `hide: 2`. The queries are identical either way — a hidden variable still
+  # resolves, to its `allValue` of `.*` — and unhiding one is an edit in the
+  # dashboard settings rather than a regeneration.
+  #
+  # Ranking is by how many metrics carry the label: a label on thirty panels
+  # is a dimension you slice by, one on a single panel is not.
+  defp tag_variables(metrics, datasource, visible) do
     entries =
       for %Metric{} = metric <- metrics,
           tag <- metric.tags,
@@ -273,25 +297,35 @@ defmodule Caliper.Grafana do
     order = entries |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
     by_label = Enum.group_by(entries, &elem(&1, 0))
 
-    Enum.map(order, fn label ->
-      occurrences = Map.fetch!(by_label, label)
+    shown =
+      by_label
+      |> Enum.sort_by(fn {label, occurrences} -> {-length(occurrences), label} end)
+      |> Enum.take(visible)
+      |> MapSet.new(&elem(&1, 0))
 
-      case Enum.find(occurrences, fn {_, domain, _} -> domain == :dynamic end) do
-        nil ->
-          values =
-            occurrences
-            |> Enum.flat_map(fn {_, domain, _} -> domain end)
-            |> Enum.map(&Naming.to_str/1)
-            |> Enum.uniq()
-
-          custom_variable(label, values)
-
-        {_, _, metric} ->
-          # One dynamic declaration makes the whole label dynamic: a closed
-          # domain elsewhere cannot bound what another metric may emit.
-          query_variable(label, "label_values(#{series_name(metric)}, #{label})", datasource)
-      end
+    order
+    |> Enum.map(fn label ->
+      variable = build_tag_variable(label, Map.fetch!(by_label, label), datasource)
+      if MapSet.member?(shown, label), do: variable, else: Map.put(variable, "hide", 2)
     end)
+  end
+
+  defp build_tag_variable(label, occurrences, datasource) do
+    case Enum.find(occurrences, fn {_, domain, _} -> domain == :dynamic end) do
+      nil ->
+        values =
+          occurrences
+          |> Enum.flat_map(fn {_, domain, _} -> domain end)
+          |> Enum.map(&Naming.to_str/1)
+          |> Enum.uniq()
+
+        custom_variable(label, values)
+
+      {_, _, metric} ->
+        # One dynamic declaration makes the whole label dynamic: a closed
+        # domain elsewhere cannot bound what another metric may emit.
+        query_variable(label, "label_values(#{series_name(metric)}, #{label})", datasource)
+    end
   end
 
   defp series_name(%Metric{kind: :histogram} = metric), do: PromQL.bucket(metric)

@@ -114,6 +114,12 @@ defmodule Demo.Metrics do
   integration(Caliper.Integrations.Req)
   integration(Caliper.Integrations.Finch)
 
+  # LLM metrics. The demo synthesises the events these read rather than
+  # calling a real provider — see `Demo.Workload.LLM`.
+  integration(Caliper.Integrations.ReqLLM)
+  integration(Caliper.Integrations.LangChain)
+  integration(Caliper.Integrations.Nous)
+
   integration(Demo.Metrics.Workload)
 
   # `Demo.Application` may replace this list at boot (see `--no-otlp`).

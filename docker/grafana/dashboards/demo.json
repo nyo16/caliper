@@ -3348,6 +3348,5165 @@
       },
       "id": 62,
       "panels": [],
+      "title": "Req Llm",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "LLM requests that completed, counted once per logical request including retries.\n\n`demo_req_llm_requests_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 240
+      },
+      "id": 63,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_requests_total{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Requests rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "End-to-end request time. For mode=stream this is time to last chunk, not to return.\n\n`demo_req_llm_request_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 240
+      },
+      "id": 64,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_request_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_request_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_request_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Request duration quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "End-to-end request time. For mode=stream this is time to last chunk, not to return.\n\n`demo_req_llm_request_duration_milliseconds` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 248
+      },
+      "id": 65,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "ms"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_req_llm_request_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Request duration distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "End-to-end request time. For mode=stream this is time to last chunk, not to return.\n\n`demo_req_llm_request_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 248
+      },
+      "id": 66,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_request_duration_milliseconds_count{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Request duration throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Latency to the first content chunk of a streamed response. The perceived latency.\n\n`demo_req_llm_time_to_first_chunk_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 256
+      },
+      "id": 67,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_time_to_first_chunk_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_time_to_first_chunk_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_time_to_first_chunk_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Time to first chunk quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Latency to the first content chunk of a streamed response. The perceived latency.\n\n`demo_req_llm_time_to_first_chunk_milliseconds` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 256
+      },
+      "id": 68,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "ms"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_req_llm_time_to_first_chunk_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Time to first chunk distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Latency to the first content chunk of a streamed response. The perceived latency.\n\n`demo_req_llm_time_to_first_chunk_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 264
+      },
+      "id": 69,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_time_to_first_chunk_milliseconds_count{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Time to first chunk throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Prompt tokens. Whether cache reads are included differs by provider; group by provider.\n\n`demo_req_llm_tokens_input_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 264
+      },
+      "id": 70,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_tokens_input_total{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tokens input rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Completion tokens.\n\n`demo_req_llm_tokens_output_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 272
+      },
+      "id": 71,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_tokens_output_total{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tokens output rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Thinking tokens, when the provider exposes them.\n\n`demo_req_llm_tokens_reasoning_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 272
+      },
+      "id": 72,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_tokens_reasoning_total{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tokens reasoning rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Prompt tokens served from the provider's cache. The savings side of prompt caching.\n\n`demo_req_llm_tokens_cache_read_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 280
+      },
+      "id": 73,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_tokens_cache_read_total{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tokens cache read rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Prompt tokens written to the provider's cache. The cost side of prompt caching.\n\n`demo_req_llm_tokens_cache_write_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 280
+      },
+      "id": 74,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_tokens_cache_write_total{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tokens cache write rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Request cost in USD. Counts only models req_llm has pricing data for.\n\n`demo_req_llm_cost_usd_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 288
+      },
+      "id": 75,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, operation, mode, transport, finish_reason, model) (rate(demo_req_llm_cost_usd_total{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", transport=~\"$transport\", finish_reason=~\"$finish_reason\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{operation}} / {{mode}} / {{transport}} / {{finish_reason}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Cost usd rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Requests that failed. Exactly one terminal event fires per request, never both.\n\n`demo_req_llm_request_exceptions_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 288
+      },
+      "id": 76,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, operation, mode, status_class, model) (rate(demo_req_llm_request_exceptions_total{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", status_class=~\"$status_class\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{operation}} / {{mode}} / {{status_class}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Request exceptions rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "How long a failing request took before it gave up.\n\n`demo_req_llm_request_exception_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 296
+      },
+      "id": 77,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, provider, operation, mode, status_class, model) (rate(demo_req_llm_request_exception_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", status_class=~\"$status_class\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{provider}} / {{operation}} / {{mode}} / {{status_class}} / {{model}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, provider, operation, mode, status_class, model) (rate(demo_req_llm_request_exception_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", status_class=~\"$status_class\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{provider}} / {{operation}} / {{mode}} / {{status_class}} / {{model}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, provider, operation, mode, status_class, model) (rate(demo_req_llm_request_exception_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", status_class=~\"$status_class\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{provider}} / {{operation}} / {{mode}} / {{status_class}} / {{model}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Request exception duration quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "How long a failing request took before it gave up.\n\n`demo_req_llm_request_exception_duration_milliseconds` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 296
+      },
+      "id": 78,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "ms"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_req_llm_request_exception_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", status_class=~\"$status_class\", model=~\"$model\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Request exception duration distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "How long a failing request took before it gave up.\n\n`demo_req_llm_request_exception_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 304
+      },
+      "id": 79,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, operation, mode, status_class, model) (rate(demo_req_llm_request_exception_duration_milliseconds_count{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\", mode=~\"$mode\", status_class=~\"$status_class\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{operation}} / {{mode}} / {{status_class}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Request exception duration throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Request attempts that were retried. Compare against requests for a retry rate.\n\n`demo_req_llm_request_retries_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 304
+      },
+      "id": 80,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, operation) (rate(demo_req_llm_request_retries_total{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", operation=~\"$operation\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{operation}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Request retries rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool calls whose arguments were lost to a truncated or malformed provider response.\n\n`demo_req_llm_tool_call_args_lost_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 312
+      },
+      "id": 81,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (tool_name, reason) (rate(demo_req_llm_tool_call_args_lost_total{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", reason=~\"$reason\"}[$__rate_interval]))",
+          "legendFormat": "{{tool_name}} / {{reason}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tool call args lost rate",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 320
+      },
+      "id": 82,
+      "panels": [],
+      "title": "Langchain",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "LLM calls that completed. Tagged result=error for {:error, _}, which does not raise.\n\n`demo_langchain_llm_calls_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 321
+      },
+      "id": 83,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, output_type, result, model) (rate(demo_langchain_llm_calls_total{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", output_type=~\"$output_type\", result=~\"$result\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{output_type}} / {{result}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Llm calls rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Time for one LLM call. Retries and fallbacks each produce their own call.\n\n`demo_langchain_llm_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 321
+      },
+      "id": 84,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, provider, output_type, result, model) (rate(demo_langchain_llm_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", output_type=~\"$output_type\", result=~\"$result\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{provider}} / {{output_type}} / {{result}} / {{model}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, provider, output_type, result, model) (rate(demo_langchain_llm_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", output_type=~\"$output_type\", result=~\"$result\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{provider}} / {{output_type}} / {{result}} / {{model}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, provider, output_type, result, model) (rate(demo_langchain_llm_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", output_type=~\"$output_type\", result=~\"$result\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{provider}} / {{output_type}} / {{result}} / {{model}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Llm duration quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Time for one LLM call. Retries and fallbacks each produce their own call.\n\n`demo_langchain_llm_duration_milliseconds` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 329
+      },
+      "id": 85,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "ms"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_langchain_llm_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", output_type=~\"$output_type\", result=~\"$result\", model=~\"$model\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Llm duration distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Time for one LLM call. Retries and fallbacks each produce their own call.\n\n`demo_langchain_llm_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 329
+      },
+      "id": 86,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, output_type, result, model) (rate(demo_langchain_llm_duration_milliseconds_count{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", output_type=~\"$output_type\", result=~\"$result\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{output_type}} / {{result}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Llm duration throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Prompt tokens. Absent when the provider reported no usage.\n\n`demo_langchain_llm_tokens_input_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 337
+      },
+      "id": 87,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, output_type, result, model) (rate(demo_langchain_llm_tokens_input_total{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", output_type=~\"$output_type\", result=~\"$result\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{output_type}} / {{result}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Llm tokens input rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Completion tokens. Absent when the provider reported no usage.\n\n`demo_langchain_llm_tokens_output_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 337
+      },
+      "id": 88,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, output_type, result, model) (rate(demo_langchain_llm_tokens_output_total{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", output_type=~\"$output_type\", result=~\"$result\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{output_type}} / {{result}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Llm tokens output rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "LLM calls that raised, exited or threw. Not the API error rate — see llm_calls.\n\n`demo_langchain_llm_exceptions_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 345
+      },
+      "id": 89,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, kind, model) (rate(demo_langchain_llm_exceptions_total{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", kind=~\"$kind\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{kind}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Llm exceptions rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Latency to the first streamed token. The perceived latency of a streaming response.\n\n`demo_langchain_llm_time_to_first_token_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 345
+      },
+      "id": 90,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, provider, model) (rate(demo_langchain_llm_time_to_first_token_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{provider}} / {{model}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, provider, model) (rate(demo_langchain_llm_time_to_first_token_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{provider}} / {{model}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, provider, model) (rate(demo_langchain_llm_time_to_first_token_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{provider}} / {{model}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Llm time to first token quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Latency to the first streamed token. The perceived latency of a streaming response.\n\n`demo_langchain_llm_time_to_first_token_milliseconds` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 353
+      },
+      "id": 91,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "ms"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_langchain_llm_time_to_first_token_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", model=~\"$model\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Llm time to first token distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Latency to the first streamed token. The perceived latency of a streaming response.\n\n`demo_langchain_llm_time_to_first_token_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 353
+      },
+      "id": 92,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (provider, model) (rate(demo_langchain_llm_time_to_first_token_milliseconds_count{job=~\"$job\", instance=~\"$instance\", provider=~\"$provider\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Llm time to first token throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Completed LLMChain.run/2 calls, one per run rather than per LLM turn.\n\n`demo_langchain_chain_runs_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 361
+      },
+      "id": 93,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (chain_type, result) (rate(demo_langchain_chain_runs_total{job=~\"$job\", instance=~\"$instance\", chain_type=~\"$chain_type\", result=~\"$result\"}[$__rate_interval]))",
+          "legendFormat": "{{chain_type}} / {{result}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Chain runs rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Wall time of a whole chain run, including every LLM turn and tool call.\n\n`demo_langchain_chain_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 361
+      },
+      "id": 94,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, chain_type, result) (rate(demo_langchain_chain_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", chain_type=~\"$chain_type\", result=~\"$result\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{chain_type}} / {{result}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, chain_type, result) (rate(demo_langchain_chain_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", chain_type=~\"$chain_type\", result=~\"$result\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{chain_type}} / {{result}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, chain_type, result) (rate(demo_langchain_chain_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", chain_type=~\"$chain_type\", result=~\"$result\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{chain_type}} / {{result}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Chain duration quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Wall time of a whole chain run, including every LLM turn and tool call.\n\n`demo_langchain_chain_duration_milliseconds` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 369
+      },
+      "id": 95,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "ms"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_langchain_chain_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", chain_type=~\"$chain_type\", result=~\"$result\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Chain duration distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Wall time of a whole chain run, including every LLM turn and tool call.\n\n`demo_langchain_chain_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 369
+      },
+      "id": 96,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (chain_type, result) (rate(demo_langchain_chain_duration_milliseconds_count{job=~\"$job\", instance=~\"$instance\", chain_type=~\"$chain_type\", result=~\"$result\"}[$__rate_interval]))",
+          "legendFormat": "{{chain_type}} / {{result}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Chain duration throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tokens per chain run. Overlaps llm_tokens_* by construction — never add them.\n\n`demo_langchain_chain_tokens` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 377
+      },
+      "id": 97,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, chain_type, result) (rate(demo_langchain_chain_tokens_bucket{job=~\"$job\", instance=~\"$instance\", chain_type=~\"$chain_type\", result=~\"$result\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{chain_type}} / {{result}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, chain_type, result) (rate(demo_langchain_chain_tokens_bucket{job=~\"$job\", instance=~\"$instance\", chain_type=~\"$chain_type\", result=~\"$result\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{chain_type}} / {{result}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, chain_type, result) (rate(demo_langchain_chain_tokens_bucket{job=~\"$job\", instance=~\"$instance\", chain_type=~\"$chain_type\", result=~\"$result\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{chain_type}} / {{result}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Chain tokens quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tokens per chain run. Overlaps llm_tokens_* by construction — never add them.\n\n`demo_langchain_chain_tokens` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 377
+      },
+      "id": 98,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_langchain_chain_tokens_bucket{job=~\"$job\", instance=~\"$instance\", chain_type=~\"$chain_type\", result=~\"$result\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Chain tokens distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tokens per chain run. Overlaps llm_tokens_* by construction — never add them.\n\n`demo_langchain_chain_tokens` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 385
+      },
+      "id": 99,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (chain_type, result) (rate(demo_langchain_chain_tokens_count{job=~\"$job\", instance=~\"$instance\", chain_type=~\"$chain_type\", result=~\"$result\"}[$__rate_interval]))",
+          "legendFormat": "{{chain_type}} / {{result}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Chain tokens throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool invocations that completed. Several per assistant turn is normal.\n\n`demo_langchain_tool_calls_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 385
+      },
+      "id": 100,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (tool_name, async) (rate(demo_langchain_tool_calls_total{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", async=~\"$async\"}[$__rate_interval]))",
+          "legendFormat": "{{tool_name}} / {{async}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tool calls rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool execution time. Async tools report from inside their Task.\n\n`demo_langchain_tool_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 393
+      },
+      "id": 101,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, tool_name, async) (rate(demo_langchain_tool_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", async=~\"$async\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{tool_name}} / {{async}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, tool_name, async) (rate(demo_langchain_tool_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", async=~\"$async\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{tool_name}} / {{async}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, tool_name, async) (rate(demo_langchain_tool_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", async=~\"$async\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{tool_name}} / {{async}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Tool duration quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool execution time. Async tools report from inside their Task.\n\n`demo_langchain_tool_duration_milliseconds` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 393
+      },
+      "id": 102,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "ms"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_langchain_tool_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", async=~\"$async\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tool duration distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool execution time. Async tools report from inside their Task.\n\n`demo_langchain_tool_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 401
+      },
+      "id": 103,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (tool_name, async) (rate(demo_langchain_tool_duration_milliseconds_count{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", async=~\"$async\"}[$__rate_interval]))",
+          "legendFormat": "{{tool_name}} / {{async}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tool duration throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool invocations that raised, exited or threw.\n\n`demo_langchain_tool_exceptions_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 401
+      },
+      "id": 104,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (tool_name, kind) (rate(demo_langchain_tool_exceptions_total{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", kind=~\"$kind\"}[$__rate_interval]))",
+          "legendFormat": "{{tool_name}} / {{kind}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tool exceptions rate",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 409
+      },
+      "id": 105,
+      "panels": [],
+      "title": "Nous",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Agent runs that completed.\n\n`demo_nous_agent_runs_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 410
+      },
+      "id": 106,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, fallback_used, agent, model) (rate(demo_nous_agent_runs_total{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Agent runs rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Wall time of a whole agent run, including every model call and tool.\n\n`demo_nous_agent_run_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 410
+      },
+      "id": 107,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Agent run duration quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Wall time of a whole agent run, including every model call and tool.\n\n`demo_nous_agent_run_duration_milliseconds` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 418
+      },
+      "id": 108,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "ms"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_nous_agent_run_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Agent run duration distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Wall time of a whole agent run, including every model call and tool.\n\n`demo_nous_agent_run_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 418
+      },
+      "id": 109,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_duration_milliseconds_count{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Agent run duration throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Loop iterations per run. A rising tail means agents are failing to converge.\n\n`demo_nous_agent_run_iterations` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 426
+      },
+      "id": 110,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_iterations_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_iterations_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_iterations_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Agent run iterations quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Loop iterations per run. A rising tail means agents are failing to converge.\n\n`demo_nous_agent_run_iterations` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 426
+      },
+      "id": 111,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_nous_agent_run_iterations_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Agent run iterations distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Loop iterations per run. A rising tail means agents are failing to converge.\n\n`demo_nous_agent_run_iterations` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 434
+      },
+      "id": 112,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_iterations_count{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Agent run iterations throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Model requests per run.\n\n`demo_nous_agent_run_requests` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 434
+      },
+      "id": 113,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_requests_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_requests_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_requests_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Agent run requests quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Model requests per run.\n\n`demo_nous_agent_run_requests` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 442
+      },
+      "id": 114,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_nous_agent_run_requests_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Agent run requests distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Model requests per run.\n\n`demo_nous_agent_run_requests` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 442
+      },
+      "id": 115,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_requests_count{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Agent run requests throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool calls per run.\n\n`demo_nous_agent_run_tool_calls` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 450
+      },
+      "id": 116,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_tool_calls_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_tool_calls_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_tool_calls_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Agent run tool calls quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool calls per run.\n\n`demo_nous_agent_run_tool_calls` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 450
+      },
+      "id": 117,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_nous_agent_run_tool_calls_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Agent run tool calls distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool calls per run.\n\n`demo_nous_agent_run_tool_calls` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 458
+      },
+      "id": 118,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, fallback_used, agent, model) (rate(demo_nous_agent_run_tool_calls_count{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{fallback_used}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Agent run tool calls throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Agent runs that failed, including {:error, _} returns, not only crashes.\n\n`demo_nous_agent_run_exceptions_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 458
+      },
+      "id": 119,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, kind, agent, model) (rate(demo_nous_agent_run_exceptions_total{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", kind=~\"$kind\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{kind}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Agent run exceptions rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Model requests that completed.\n\n`demo_nous_model_requests_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 466
+      },
+      "id": 120,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_requests_total{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model requests rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Time for one model request, after the fallback chain resolved.\n\n`demo_nous_model_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 466
+      },
+      "id": 121,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Model duration quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Time for one model request, after the fallback chain resolved.\n\n`demo_nous_model_duration_milliseconds` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 474
+      },
+      "id": 122,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "ms"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_nous_model_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model duration distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Time for one model request, after the fallback chain resolved.\n\n`demo_nous_model_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 474
+      },
+      "id": 123,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_duration_milliseconds_count{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model duration throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Latency to the first streamed token. Streamed requests only.\n\n`demo_nous_model_time_to_first_token_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 482
+      },
+      "id": 124,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_time_to_first_token_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_time_to_first_token_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_time_to_first_token_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Model time to first token quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Latency to the first streamed token. Streamed requests only.\n\n`demo_nous_model_time_to_first_token_milliseconds` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 482
+      },
+      "id": 125,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "ms"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_nous_model_time_to_first_token_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model time to first token distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Latency to the first streamed token. Streamed requests only.\n\n`demo_nous_model_time_to_first_token_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 490
+      },
+      "id": 126,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_time_to_first_token_milliseconds_count{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model time to first token throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Prompt tokens.\n\n`demo_nous_model_tokens_input_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 490
+      },
+      "id": 127,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_tokens_input_total{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model tokens input rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Completion tokens.\n\n`demo_nous_model_tokens_output_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 498
+      },
+      "id": 128,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_tokens_output_total{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model tokens output rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Prompt tokens served from cache. The savings side of prompt caching.\n\n`demo_nous_model_tokens_cache_read_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 498
+      },
+      "id": 129,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_tokens_cache_read_total{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model tokens cache read rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Prompt tokens written to cache. The cost side of prompt caching.\n\n`demo_nous_model_tokens_cache_write_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 506
+      },
+      "id": 130,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_tokens_cache_write_total{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model tokens cache write rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool calls requested by one model response.\n\n`demo_nous_model_tool_calls` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 506
+      },
+      "id": 131,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_tool_calls_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_tool_calls_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_tool_calls_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Model tool calls quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool calls requested by one model response.\n\n`demo_nous_model_tool_calls` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 514
+      },
+      "id": 132,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_nous_model_tool_calls_bucket{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model tool calls distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool calls requested by one model response.\n\n`demo_nous_model_tool_calls` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 514
+      },
+      "id": 133,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, fallback_used, finish_reason, agent, model) (rate(demo_nous_model_tool_calls_count{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", fallback_used=~\"$fallback_used\", finish_reason=~\"$finish_reason\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{fallback_used}} / {{finish_reason}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model tool calls throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Model requests that failed after the whole fallback chain was exhausted.\n\n`demo_nous_model_exceptions_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 522
+      },
+      "id": 134,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model_provider, kind, agent, model) (rate(demo_nous_model_exceptions_total{job=~\"$job\", instance=~\"$instance\", model_provider=~\"$model_provider\", kind=~\"$kind\", agent=~\"$agent\", model=~\"$model\"}[$__rate_interval]))",
+          "legendFormat": "{{model_provider}} / {{kind}} / {{agent}} / {{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model exceptions rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool calls by outcome. outcome!=executed is the tool failure rate.\n\n`demo_nous_tool_calls_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 522
+      },
+      "id": 135,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (tool_name, outcome, approval) (rate(demo_nous_tool_calls_total{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", outcome=~\"$outcome\", approval=~\"$approval\"}[$__rate_interval]))",
+          "legendFormat": "{{tool_name}} / {{outcome}} / {{approval}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tool calls rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Time for one logical tool call, including retries and approval waits.\n\n`demo_nous_tool_call_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 530
+      },
+      "id": 136,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, tool_name, outcome, approval) (rate(demo_nous_tool_call_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", outcome=~\"$outcome\", approval=~\"$approval\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{tool_name}} / {{outcome}} / {{approval}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, tool_name, outcome, approval) (rate(demo_nous_tool_call_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", outcome=~\"$outcome\", approval=~\"$approval\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{tool_name}} / {{outcome}} / {{approval}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, tool_name, outcome, approval) (rate(demo_nous_tool_call_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", outcome=~\"$outcome\", approval=~\"$approval\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{tool_name}} / {{outcome}} / {{approval}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Tool call duration quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Time for one logical tool call, including retries and approval waits.\n\n`demo_nous_tool_call_duration_milliseconds` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 530
+      },
+      "id": 137,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "ms"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_nous_tool_call_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", outcome=~\"$outcome\", approval=~\"$approval\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tool call duration distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Time for one logical tool call, including retries and approval waits.\n\n`demo_nous_tool_call_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 538
+      },
+      "id": 138,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (tool_name, outcome, approval) (rate(demo_nous_tool_call_duration_milliseconds_count{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", outcome=~\"$outcome\", approval=~\"$approval\"}[$__rate_interval]))",
+          "legendFormat": "{{tool_name}} / {{outcome}} / {{approval}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tool call duration throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool attempts that failed. Counts every attempt, so retries multiply it.\n\n`demo_nous_tool_execute_exceptions_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 538
+      },
+      "id": 139,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (tool_name, will_retry) (rate(demo_nous_tool_execute_exceptions_total{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\", will_retry=~\"$will_retry\"}[$__rate_interval]))",
+          "legendFormat": "{{tool_name}} / {{will_retry}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tool execute exceptions rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Tool executions that hit their deadline.\n\n`demo_nous_tool_timeouts_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 546
+      },
+      "id": 140,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (tool_name) (rate(demo_nous_tool_timeouts_total{job=~\"$job\", instance=~\"$instance\", tool_name=~\"$tool_name\"}[$__rate_interval]))",
+          "legendFormat": "{{tool_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tool timeouts rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Promotions down the fallback chain. A rising rate means a provider is degrading.\n\n`demo_nous_fallback_activations_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 546
+      },
+      "id": 141,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (failed_provider, next_provider) (rate(demo_nous_fallback_activations_total{job=~\"$job\", instance=~\"$instance\", failed_provider=~\"$failed_provider\", next_provider=~\"$next_provider\"}[$__rate_interval]))",
+          "legendFormat": "{{failed_provider}} / {{next_provider}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Fallback activations rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Runs served by a non-primary model. User-visible degradation.\n\n`demo_nous_runs_on_fallback_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 554
+      },
+      "id": 142,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (original_provider, active_provider) (rate(demo_nous_runs_on_fallback_total{job=~\"$job\", instance=~\"$instance\", original_provider=~\"$original_provider\", active_provider=~\"$active_provider\"}[$__rate_interval]))",
+          "legendFormat": "{{original_provider}} / {{active_provider}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Runs on fallback rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Times the rate limiter was unreachable and requests proceeded unmetered.\n\n`demo_nous_rate_limiter_unavailable_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 554
+      },
+      "id": 143,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(demo_nous_rate_limiter_unavailable_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "demo_nous_rate_limiter_unavailable_total",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Rate limiter unavailable rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Input guard decisions. severity=blocked is the prompt-injection block rate.\n\n`demo_nous_input_guard_verdicts_total` (counter)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 562
+      },
+      "id": 144,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (severity, action) (rate(demo_nous_input_guard_verdicts_total{job=~\"$job\", instance=~\"$instance\", severity=~\"$severity\", action=~\"$action\"}[$__rate_interval]))",
+          "legendFormat": "{{severity}} / {{action}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Input guard verdicts rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Time spent evaluating input guard strategies, on the request path.\n\n`demo_nous_input_guard_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 562
+      },
+      "id": 145,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, severity, action) (rate(demo_nous_input_guard_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", severity=~\"$severity\", action=~\"$action\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{severity}} / {{action}}",
+          "range": true,
+          "refId": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, severity, action) (rate(demo_nous_input_guard_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", severity=~\"$severity\", action=~\"$action\"}[$__rate_interval])))",
+          "legendFormat": "p90 {{severity}} / {{action}}",
+          "range": true,
+          "refId": "p90"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, severity, action) (rate(demo_nous_input_guard_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", severity=~\"$severity\", action=~\"$action\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{severity}} / {{action}}",
+          "range": true,
+          "refId": "p99"
+        }
+      ],
+      "title": "Input guard duration quantiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Time spent evaluating input guard strategies, on the request path.\n\n`demo_nous_input_guard_duration_milliseconds` (histogram)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 570
+      },
+      "id": 146,
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "exemplars": { "color": "rgba(255,0,255,0.7)" },
+        "filterValues": { "le": 1.0e-9 },
+        "legend": { "show": true },
+        "rowsFrame": { "layout": "auto" },
+        "tooltip": {
+          "show": true,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "ms"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (rate(demo_nous_input_guard_duration_milliseconds_bucket{job=~\"$job\", instance=~\"$instance\", severity=~\"$severity\", action=~\"$action\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Input guard duration distribution",
+      "type": "heatmap"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Time spent evaluating input guard strategies, on the request path.\n\n`demo_nous_input_guard_duration_milliseconds` (histogram)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": { "type": "linear" },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 570
+      },
+      "id": 147,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (severity, action) (rate(demo_nous_input_guard_duration_milliseconds_count{job=~\"$job\", instance=~\"$instance\", severity=~\"$severity\", action=~\"$action\"}[$__rate_interval]))",
+          "legendFormat": "{{severity}} / {{action}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Input guard duration throughput",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 578
+      },
+      "id": 148,
+      "panels": [],
       "title": "Workload",
       "type": "row"
     },
@@ -3378,9 +8537,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 240
+        "y": 579
       },
-      "id": 63,
+      "id": 149,
       "options": {
         "legend": {
           "calcs": [],
@@ -3436,9 +8595,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 240
+        "y": 579
       },
-      "id": 64,
+      "id": 150,
       "options": {
         "legend": {
           "calcs": [],
@@ -3494,9 +8653,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 248
+        "y": 587
       },
-      "id": 65,
+      "id": 151,
       "options": {
         "legend": {
           "calcs": [],
@@ -3557,9 +8716,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 248
+        "y": 587
       },
-      "id": 66,
+      "id": 152,
       "options": {
         "calculate": false,
         "cellGap": 1,
@@ -3628,9 +8787,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 256
+        "y": 595
       },
-      "id": 67,
+      "id": 153,
       "options": {
         "legend": {
           "calcs": [],
@@ -3686,9 +8845,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 256
+        "y": 595
       },
-      "id": 68,
+      "id": 154,
       "options": {
         "legend": {
           "calcs": [],
@@ -3744,9 +8903,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 264
+        "y": 603
       },
-      "id": 69,
+      "id": 155,
       "options": {
         "legend": {
           "calcs": [],
@@ -3807,9 +8966,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 264
+        "y": 603
       },
-      "id": 70,
+      "id": 156,
       "options": {
         "calculate": false,
         "cellGap": 1,
@@ -3878,9 +9037,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 272
+        "y": 611
       },
-      "id": 71,
+      "id": 157,
       "options": {
         "legend": {
           "calcs": [],
@@ -3936,9 +9095,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 272
+        "y": 611
       },
-      "id": 72,
+      "id": 158,
       "options": {
         "legend": {
           "calcs": [],
@@ -3999,9 +9158,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 280
+        "y": 619
       },
-      "id": 73,
+      "id": 159,
       "options": {
         "calculate": false,
         "cellGap": 1,
@@ -4070,9 +9229,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 280
+        "y": 619
       },
-      "id": 74,
+      "id": 160,
       "options": {
         "legend": {
           "calcs": [],
@@ -4128,9 +9287,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 288
+        "y": 627
       },
-      "id": 75,
+      "id": 161,
       "options": {
         "legend": {
           "calcs": [],
@@ -4185,9 +9344,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 288
+        "y": 627
       },
-      "id": 76,
+      "id": 162,
       "options": {
         "legend": {
           "calcs": [],
@@ -4228,6 +9387,9 @@
     "distribution",
     "req",
     "finch",
+    "req_llm",
+    "langchain",
+    "nous",
     "workload"
   ],
   "templating": {
@@ -4319,7 +9481,7 @@
             "$__all"
           ]
         },
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "component",
         "multi": true,
@@ -4466,7 +9628,7 @@
             "$__all"
           ]
         },
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "type",
         "multi": true,
@@ -4512,7 +9674,7 @@
             "$__all"
           ]
         },
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "level",
         "multi": true,
@@ -4573,7 +9735,7 @@
             "$__all"
           ]
         },
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "allocator",
         "multi": true,
@@ -4619,7 +9781,7 @@
           "uid": "${DS_PROMETHEUS}"
         },
         "definition": "label_values(demo_dist_channel_queue_bytes, peer)",
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "peer",
         "multi": true,
@@ -4644,7 +9806,7 @@
             "$__all"
           ]
         },
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "direction",
         "multi": true,
@@ -4680,7 +9842,7 @@
           "uid": "${DS_PROMETHEUS}"
         },
         "definition": "label_values(demo_req_requests_total, client)",
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "client",
         "multi": true,
@@ -4801,7 +9963,7 @@
           "uid": "${DS_PROMETHEUS}"
         },
         "definition": "label_values(demo_req_requests_total, status)",
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "status",
         "multi": true,
@@ -4861,7 +10023,7 @@
           "uid": "${DS_PROMETHEUS}"
         },
         "definition": "label_values(demo_req_exceptions_total, reason)",
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "reason",
         "multi": true,
@@ -4891,7 +10053,7 @@
           "uid": "${DS_PROMETHEUS}"
         },
         "definition": "label_values(demo_finch_requests_total, name)",
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "name",
         "multi": true,
@@ -4916,7 +10078,7 @@
             "$__all"
           ]
         },
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "result",
         "multi": true,
@@ -4962,7 +10124,7 @@
           "uid": "${DS_PROMETHEUS}"
         },
         "definition": "label_values(demo_finch_pool_connections, scheme)",
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "scheme",
         "multi": true,
@@ -4992,7 +10154,7 @@
           "uid": "${DS_PROMETHEUS}"
         },
         "definition": "label_values(demo_finch_pool_connections, port)",
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "port",
         "multi": true,
@@ -5022,7 +10184,7 @@
           "uid": "${DS_PROMETHEUS}"
         },
         "definition": "label_values(demo_finch_pool_connections, index)",
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "index",
         "multi": true,
@@ -5051,8 +10213,871 @@
           "type": "prometheus",
           "uid": "${DS_PROMETHEUS}"
         },
-        "definition": "label_values(demo_job_queue_depth, queue)",
+        "definition": "label_values(demo_req_llm_requests_total, provider)",
         "hide": 0,
+        "includeAll": true,
+        "label": "provider",
+        "multi": true,
+        "name": "provider",
+        "options": [],
+        "query": {
+          "query": "label_values(demo_req_llm_requests_total, provider)",
+          "refId": "provider-variable"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0,
+        "includeAll": true,
+        "label": "operation",
+        "multi": true,
+        "name": "operation",
+        "options": [
+          {
+            "selected": false,
+            "text": "chat",
+            "value": "chat"
+          },
+          {
+            "selected": false,
+            "text": "object",
+            "value": "object"
+          },
+          {
+            "selected": false,
+            "text": "evaluate",
+            "value": "evaluate"
+          },
+          {
+            "selected": false,
+            "text": "embedding",
+            "value": "embedding"
+          },
+          {
+            "selected": false,
+            "text": "rerank",
+            "value": "rerank"
+          },
+          {
+            "selected": false,
+            "text": "image",
+            "value": "image"
+          },
+          {
+            "selected": false,
+            "text": "speech",
+            "value": "speech"
+          },
+          {
+            "selected": false,
+            "text": "transcription",
+            "value": "transcription"
+          },
+          {
+            "selected": false,
+            "text": "ocr",
+            "value": "ocr"
+          }
+        ],
+        "query": "chat,object,evaluate,embedding,rerank,image,speech,transcription,ocr",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0,
+        "includeAll": true,
+        "label": "mode",
+        "multi": true,
+        "name": "mode",
+        "options": [
+          {
+            "selected": false,
+            "text": "sync",
+            "value": "sync"
+          },
+          {
+            "selected": false,
+            "text": "stream",
+            "value": "stream"
+          }
+        ],
+        "query": "sync,stream",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 2,
+        "includeAll": true,
+        "label": "transport",
+        "multi": true,
+        "name": "transport",
+        "options": [
+          {
+            "selected": false,
+            "text": "req",
+            "value": "req"
+          },
+          {
+            "selected": false,
+            "text": "finch",
+            "value": "finch"
+          },
+          {
+            "selected": false,
+            "text": "websocket",
+            "value": "websocket"
+          },
+          {
+            "selected": false,
+            "text": "in_process",
+            "value": "in_process"
+          }
+        ],
+        "query": "req,finch,websocket,in_process",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0,
+        "includeAll": true,
+        "label": "finish_reason",
+        "multi": true,
+        "name": "finish_reason",
+        "options": [
+          {
+            "selected": false,
+            "text": "stop",
+            "value": "stop"
+          },
+          {
+            "selected": false,
+            "text": "length",
+            "value": "length"
+          },
+          {
+            "selected": false,
+            "text": "tool_calls",
+            "value": "tool_calls"
+          },
+          {
+            "selected": false,
+            "text": "content_filter",
+            "value": "content_filter"
+          },
+          {
+            "selected": false,
+            "text": "error",
+            "value": "error"
+          },
+          {
+            "selected": false,
+            "text": "cancelled",
+            "value": "cancelled"
+          },
+          {
+            "selected": false,
+            "text": "incomplete",
+            "value": "incomplete"
+          },
+          {
+            "selected": false,
+            "text": "unknown",
+            "value": "unknown"
+          },
+          {
+            "selected": false,
+            "text": "other",
+            "value": "other"
+          }
+        ],
+        "query": "stop,length,tool_calls,content_filter,error,cancelled,incomplete,unknown,other",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(demo_req_llm_requests_total, model)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "model",
+        "multi": true,
+        "name": "model",
+        "options": [],
+        "query": {
+          "query": "label_values(demo_req_llm_requests_total, model)",
+          "refId": "model-variable"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 2,
+        "includeAll": true,
+        "label": "status_class",
+        "multi": true,
+        "name": "status_class",
+        "options": [
+          {
+            "selected": false,
+            "text": "2xx",
+            "value": "2xx"
+          },
+          {
+            "selected": false,
+            "text": "4xx",
+            "value": "4xx"
+          },
+          {
+            "selected": false,
+            "text": "5xx",
+            "value": "5xx"
+          },
+          {
+            "selected": false,
+            "text": "none",
+            "value": "none"
+          }
+        ],
+        "query": "2xx,4xx,5xx,none",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(demo_req_llm_tool_call_args_lost_total, tool_name)",
+        "hide": 2,
+        "includeAll": true,
+        "label": "tool_name",
+        "multi": true,
+        "name": "tool_name",
+        "options": [],
+        "query": {
+          "query": "label_values(demo_req_llm_tool_call_args_lost_total, tool_name)",
+          "refId": "tool_name-variable"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 2,
+        "includeAll": true,
+        "label": "output_type",
+        "multi": true,
+        "name": "output_type",
+        "options": [
+          {
+            "selected": false,
+            "text": "text",
+            "value": "text"
+          },
+          {
+            "selected": false,
+            "text": "json",
+            "value": "json"
+          }
+        ],
+        "query": "text,json",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(demo_langchain_chain_runs_total, chain_type)",
+        "hide": 2,
+        "includeAll": true,
+        "label": "chain_type",
+        "multi": true,
+        "name": "chain_type",
+        "options": [],
+        "query": {
+          "query": "label_values(demo_langchain_chain_runs_total, chain_type)",
+          "refId": "chain_type-variable"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 2,
+        "includeAll": true,
+        "label": "async",
+        "multi": true,
+        "name": "async",
+        "options": [
+          {
+            "selected": false,
+            "text": "true",
+            "value": "true"
+          },
+          {
+            "selected": false,
+            "text": "false",
+            "value": "false"
+          }
+        ],
+        "query": "true,false",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(demo_nous_agent_runs_total, model_provider)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "model_provider",
+        "multi": true,
+        "name": "model_provider",
+        "options": [],
+        "query": {
+          "query": "label_values(demo_nous_agent_runs_total, model_provider)",
+          "refId": "model_provider-variable"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0,
+        "includeAll": true,
+        "label": "fallback_used",
+        "multi": true,
+        "name": "fallback_used",
+        "options": [
+          {
+            "selected": false,
+            "text": "true",
+            "value": "true"
+          },
+          {
+            "selected": false,
+            "text": "false",
+            "value": "false"
+          }
+        ],
+        "query": "true,false",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(demo_nous_agent_runs_total, agent)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "agent",
+        "multi": true,
+        "name": "agent",
+        "options": [],
+        "query": {
+          "query": "label_values(demo_nous_agent_runs_total, agent)",
+          "refId": "agent-variable"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 2,
+        "includeAll": true,
+        "label": "outcome",
+        "multi": true,
+        "name": "outcome",
+        "options": [
+          {
+            "selected": false,
+            "text": "executed",
+            "value": "executed"
+          },
+          {
+            "selected": false,
+            "text": "invalid_arguments",
+            "value": "invalid_arguments"
+          },
+          {
+            "selected": false,
+            "text": "collapsed",
+            "value": "collapsed"
+          },
+          {
+            "selected": false,
+            "text": "hook_denied",
+            "value": "hook_denied"
+          },
+          {
+            "selected": false,
+            "text": "hook_stage_failed",
+            "value": "hook_stage_failed"
+          },
+          {
+            "selected": false,
+            "text": "approval_rejected",
+            "value": "approval_rejected"
+          },
+          {
+            "selected": false,
+            "text": "not_found",
+            "value": "not_found"
+          },
+          {
+            "selected": false,
+            "text": "timeout",
+            "value": "timeout"
+          },
+          {
+            "selected": false,
+            "text": "crashed",
+            "value": "crashed"
+          }
+        ],
+        "query": "executed,invalid_arguments,collapsed,hook_denied,hook_stage_failed,approval_rejected,not_found,timeout,crashed",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 2,
+        "includeAll": true,
+        "label": "approval",
+        "multi": true,
+        "name": "approval",
+        "options": [
+          {
+            "selected": false,
+            "text": "not_required",
+            "value": "not_required"
+          },
+          {
+            "selected": false,
+            "text": "approved",
+            "value": "approved"
+          },
+          {
+            "selected": false,
+            "text": "edited",
+            "value": "edited"
+          },
+          {
+            "selected": false,
+            "text": "rejected",
+            "value": "rejected"
+          }
+        ],
+        "query": "not_required,approved,edited,rejected",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 2,
+        "includeAll": true,
+        "label": "will_retry",
+        "multi": true,
+        "name": "will_retry",
+        "options": [
+          {
+            "selected": false,
+            "text": "true",
+            "value": "true"
+          },
+          {
+            "selected": false,
+            "text": "false",
+            "value": "false"
+          }
+        ],
+        "query": "true,false",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(demo_nous_fallback_activations_total, failed_provider)",
+        "hide": 2,
+        "includeAll": true,
+        "label": "failed_provider",
+        "multi": true,
+        "name": "failed_provider",
+        "options": [],
+        "query": {
+          "query": "label_values(demo_nous_fallback_activations_total, failed_provider)",
+          "refId": "failed_provider-variable"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(demo_nous_fallback_activations_total, next_provider)",
+        "hide": 2,
+        "includeAll": true,
+        "label": "next_provider",
+        "multi": true,
+        "name": "next_provider",
+        "options": [],
+        "query": {
+          "query": "label_values(demo_nous_fallback_activations_total, next_provider)",
+          "refId": "next_provider-variable"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(demo_nous_runs_on_fallback_total, original_provider)",
+        "hide": 2,
+        "includeAll": true,
+        "label": "original_provider",
+        "multi": true,
+        "name": "original_provider",
+        "options": [],
+        "query": {
+          "query": "label_values(demo_nous_runs_on_fallback_total, original_provider)",
+          "refId": "original_provider-variable"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(demo_nous_runs_on_fallback_total, active_provider)",
+        "hide": 2,
+        "includeAll": true,
+        "label": "active_provider",
+        "multi": true,
+        "name": "active_provider",
+        "options": [],
+        "query": {
+          "query": "label_values(demo_nous_runs_on_fallback_total, active_provider)",
+          "refId": "active_provider-variable"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 2,
+        "includeAll": true,
+        "label": "severity",
+        "multi": true,
+        "name": "severity",
+        "options": [
+          {
+            "selected": false,
+            "text": "safe",
+            "value": "safe"
+          },
+          {
+            "selected": false,
+            "text": "suspicious",
+            "value": "suspicious"
+          },
+          {
+            "selected": false,
+            "text": "blocked",
+            "value": "blocked"
+          }
+        ],
+        "query": "safe,suspicious,blocked",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 2,
+        "includeAll": true,
+        "label": "action",
+        "multi": true,
+        "name": "action",
+        "options": [
+          {
+            "selected": false,
+            "text": "block",
+            "value": "block"
+          },
+          {
+            "selected": false,
+            "text": "warn",
+            "value": "warn"
+          },
+          {
+            "selected": false,
+            "text": "log",
+            "value": "log"
+          },
+          {
+            "selected": false,
+            "text": "callback",
+            "value": "callback"
+          },
+          {
+            "selected": false,
+            "text": "custom",
+            "value": "custom"
+          },
+          {
+            "selected": false,
+            "text": "none",
+            "value": "none"
+          }
+        ],
+        "query": "block,warn,log,callback,custom,none",
+        "type": "custom"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(demo_job_queue_depth, queue)",
+        "hide": 2,
         "includeAll": true,
         "label": "queue",
         "multi": true,
@@ -5077,7 +11102,7 @@
             "$__all"
           ]
         },
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "worker",
         "multi": true,
@@ -5113,7 +11138,7 @@
             "$__all"
           ]
         },
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "state",
         "multi": true,
@@ -5149,7 +11174,7 @@
             "$__all"
           ]
         },
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "cache",
         "multi": true,

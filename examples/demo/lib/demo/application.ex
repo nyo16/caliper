@@ -20,7 +20,8 @@ defmodule Demo.Application do
       Demo.Workload.Http,
       Demo.Workload.Jobs,
       Demo.Workload.Cache,
-      Demo.Workload.Upstream
+      Demo.Workload.Upstream,
+      Demo.Workload.LLM
     ]
 
     Logger.info("caliper demo: Prometheus exposition on http://localhost:9568/metrics")

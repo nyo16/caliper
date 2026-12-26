@@ -26,7 +26,15 @@ defmodule Demo.MixProject do
       {:bandit, "~> 1.0"},
       {:plug, "~> 1.14"},
       # Real outbound HTTP, so the client metrics are measured and not faked.
-      {:req, "~> 0.7"}
+      {:req, "~> 0.7"},
+
+      # The AI integrations declare `requires:`, so the modules must exist for
+      # the metrics to build — even though `Demo.Workload.LLM` synthesises the
+      # events rather than calling a provider. Depending on them here is also
+      # the check that the declared version floors actually resolve.
+      {:req_llm, "~> 1.33"},
+      {:langchain, "~> 0.18"},
+      {:nous, "~> 0.27"}
     ]
   end
 end
