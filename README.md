@@ -28,7 +28,7 @@ Not published to Hex yet. Depend on the repository:
 
 ```elixir
 def deps do
-  [{:caliper, github: "nyo16/caliper", tag: "v0.2.0"}]
+  [{:caliper, github: "nyo16/caliper", tag: "v0.3.0"}]
 end
 ```
 
@@ -367,7 +367,7 @@ Requires Elixir 1.19+, OTP 28+, and `:telemetry` 1.4+ (for
 `:telemetry.persist/0`). OTP 28 is the floor because the OTLP sink compresses
 with `:zstd`, which arrived in that release.
 
-`0.2.0` is tagged but **not yet published to Hex**, so depend on the tag.
+`0.3.0` is tagged but **not yet published to Hex**, so depend on the tag.
 The DSL, the storage layout and the three sinks are settled and covered by
 tests; the surface most likely to move before `1.0` is the sink behaviour,
 since adding a fourth sink is the thing most likely to prove it incomplete.

@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
 ### Changed
 
 - **Breaking: the floor is now Elixir 1.19 and OTP 28**, up from 1.17 / 26.
@@ -24,7 +26,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   CI now starts it, and the tests start it themselves and report a visible
   skip if distribution is still unavailable.
 
-## [0.2.0] - 2026-12-27
+## [0.2.0] - 2026-12-26
 
 ### Added
 
@@ -142,5 +144,6 @@ Twenty-three, each with a generated reference page:
 - A local stack (`docker/docker-compose.yml`) with Prometheus, Grafana and an
   OpenTelemetry Collector, plus a runnable demo in `examples/demo`.
 
-[Unreleased]: https://github.com/nyo16/caliper/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/nyo16/caliper/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/nyo16/caliper/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/nyo16/caliper/releases/tag/v0.2.0
