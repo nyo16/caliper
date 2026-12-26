@@ -326,6 +326,28 @@ Panels, queries, units, template variables and heatmaps come from the metric
 declarations, because everything needed is already there. So does the
 integration reference. `mix caliper.docs --check` fails CI when a page drifts.
 
+Nothing below was drawn by hand. This is `examples/demo` after half an hour,
+rendered by the JSON that `mix caliper.dashboard` emitted:
+
+![Generated dashboard: workload rates, quantiles, a duration heatmap and BEAM vitals](docs/assets/dashboard-app.webp)
+
+Every tag becomes a template variable, every histogram gets a rate panel, a
+quantile panel and a heatmap, and the unit on the declaration becomes the unit
+on the axis — `ops/s`, `MiB`, `ms` — with no panel JSON written by a human.
+
+The LLM integrations are the same generator pointed at a different group, so
+provider, model and `finish_reason` are filters rather than hard-coded panels:
+
+![Generated LLM dashboard: request rates and duration quantiles split by provider and model, and time to first chunk](docs/assets/dashboard-llm.webp)
+
+The heatmap is worth a closer look, because it is the storage layout made
+visible — the fixed 20-rung base-2 ladder, spanning sub-millisecond to a
+minute in one series:
+
+![Request duration heatmap spanning 0.193 ms to one minute](docs/assets/histogram-heatmap.webp)
+
+Nothing re-buckets at scrape time: those rungs are the `:atomics` slots.
+
 ## Local stack
 
 ```sh

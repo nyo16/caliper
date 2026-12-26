@@ -32,6 +32,13 @@ description. The dashboard is derived from that.
 Every query is matched against `$job`, `$instance` and the per-tag variables,
 so the generated dashboard is usable across environments without editing.
 
+The README shows that table applied to `examples/demo`: the rate, quantile
+and heatmap panels for one histogram, tag variables along the top, and a BEAM
+row underneath, none of it hand-placed. The heatmap there is the storage
+layout drawn directly — 20 fixed base-2 rungs from sub-millisecond to a
+minute, which are the `:atomics` slots rather than anything computed at
+scrape time.
+
 ## Options
 
 | Flag | Meaning |

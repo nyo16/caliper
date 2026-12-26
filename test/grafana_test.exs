@@ -324,16 +324,26 @@ defmodule Caliper.GrafanaTest do
       assert JSON.decode!(pretty) == dashboard
     end
 
-    test "the provisioned demo dashboard is valid JSON" do
-      path = Path.join([__DIR__, "..", "docker", "grafana", "dashboards", "caliper-demo.json"])
+    # Every dashboard Grafana provisions, not a fixture: a committed file that
+    # nothing regenerates is exactly the drift this library exists to avoid.
+    # These are produced by `mix caliper.dashboard` from `examples/demo`, and
+    # CI re-runs that generator with `--check`.
+    test "every provisioned dashboard is valid JSON with panels" do
+      dir = Path.join([__DIR__, "..", "docker", "grafana", "dashboards"])
+      paths = Path.wildcard(Path.join(dir, "*.json"))
 
-      assert File.exists?(path), "run: MIX_ENV=test mix caliper.dashboard #{inspect(Reporter)}"
+      assert paths != [], "no dashboards provisioned in #{dir}"
 
-      decoded = path |> File.read!() |> JSON.decode!()
+      for path <- paths do
+        decoded = path |> File.read!() |> JSON.decode!()
+        name = Path.basename(path)
 
-      assert decoded["uid"]
-      assert decoded["panels"] != []
-      assert Enum.any?(decoded["panels"], &(&1["type"] == "heatmap"))
+        assert decoded["uid"], "#{name} has no uid"
+        assert decoded["panels"] != [], "#{name} has no panels"
+
+        assert Enum.any?(decoded["panels"], &(&1["type"] == "heatmap")),
+               "#{name} has no heatmap, so no histogram is charted"
+      end
     end
   end
 

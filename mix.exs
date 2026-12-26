@@ -112,6 +112,10 @@ defmodule Caliper.MixProject do
     [
       main: "readme",
       extras: extras(),
+      # Copied to the same relative path they have in the repo, so a single
+      # `docs/assets/…` reference in README.md resolves both on GitHub and on
+      # HexDocs. Mapping them to a bare `assets` would break one or the other.
+      assets: %{"docs/assets" => "docs/assets"},
       skip_undefined_reference_warnings_on: ["CHANGELOG.md"],
       groups_for_extras: [
         Guides: Path.wildcard("docs/*.md"),

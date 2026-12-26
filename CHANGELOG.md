@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Screenshots of the generated dashboards in the README, carried in the Hex
+  package so they render on HexDocs as well as GitHub.
+
+### Removed
+
+- `docker/grafana/dashboards/caliper-demo.json`, which queried the test
+  suite's `caliper_demo_*` metric names rather than the demo app's `demo_*`
+  ones. Anyone who ran the local stack got a dashboard of empty panels. The
+  two generated dashboards replace it, and the test that guarded it now
+  checks every provisioned dashboard instead of one fixture.
+
 ## [0.4.0] - 2026-12-26
 
 ### Changed
