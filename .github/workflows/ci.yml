@@ -16,8 +16,8 @@ permissions:
 
 env:
   MIX_ENV: test
-  ELIXIR_VERSION: "1.18.3"
-  OTP_VERSION: "27.2"
+  ELIXIR_VERSION: "1.19"
+  OTP_VERSION: "28"
 
 jobs:
   compile:
@@ -231,17 +231,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The floor mix.exs admits (`elixir: "~> 1.17"`). A consumer on the
-          # oldest supported pair must get a working library, and `:counters`
-          # / `:atomics` behaviour has shifted across OTP majors.
-          - elixir: "1.17.3"
-            otp: "26.2"
-          - elixir: "1.18.3"
-            otp: "27.2"
-          - elixir: "1.18.3"
-            otp: "28"
+          # The floor mix.exs admits (`elixir: "~> 1.19"`), with OTP 28 as the
+          # hard minimum: the OTLP sink compresses with `:zstd`, which is
+          # stdlib only from OTP 28. A consumer on the oldest supported pair
+          # must get a working library.
           - elixir: "1.19"
             otp: "28"
+          # The newest pair, where `:counters` and `:atomics` behaviour has
+          # shifted across OTP majors before.
+          - elixir: "1.20"
+            otp: "29"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
