@@ -93,6 +93,25 @@ defmodule CaliperTest do
   end
 
   describe "histograms" do
+    # Every histogram fixture here carries labels, which is why a stray space
+    # in the *unlabelled* branch went unnoticed: it rendered
+    # `caliper_payload_bytes_sum  55550.0`. Prometheus tolerates the double
+    # space; OpenMetrics parsers reject the line.
+    test "an unlabelled histogram separates name from value with one space" do
+      for n <- [50, 500, 5_000], do: Caliper.observe(Reporter, :payload, n, [])
+
+      all = String.split(scrape(), "\n")
+      sum = Enum.find(all, &String.starts_with?(&1, "caliper_payload_bytes_sum"))
+      count = Enum.find(all, &String.starts_with?(&1, "caliper_payload_bytes_count"))
+
+      assert sum =~ ~r/^caliper_payload_bytes_sum \d/
+      assert count =~ ~r/^caliper_payload_bytes_count \d/
+
+      for line <- [sum, count] do
+        refute line =~ "  ", "double space in exposition line: #{inspect(line)}"
+      end
+    end
+
     test "le ladder is cumulative, ends at +Inf and is stable across scrapes" do
       ms = :erlang.convert_time_unit(1, :millisecond, :native)
 

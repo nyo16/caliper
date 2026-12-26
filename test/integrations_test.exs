@@ -350,8 +350,8 @@ defmodule Caliper.IntegrationsTest do
     end
 
     test "resource counts and limits are reported for every kind" do
-      counts = lines("caliper_beam_resource_count{")
-      limits = lines("caliper_beam_resource_limit{")
+      counts = lines("caliper_beam_resources_live{")
+      limits = lines("caliper_beam_resources_limit{")
 
       for kind <- ~w(process port atom ets) do
         assert [count] = Enum.filter(counts, &String.contains?(&1, ~s(kind="#{kind}")))

@@ -49,8 +49,8 @@ Polled only — none of this is sourced from `:telemetry`.
 | Name | Kind | Unit | Tags | Description |
 |---|---|---|---|---|
 | `beam_memory_bytes` | gauge | `byte` | `kind` = `"total"` \| `"processes"` \| `"processes_used"` \| `"system"` \| `"atom"` \| `"atom_used"` \| `"binary"` \| `"code"` \| `"ets"` | Memory allocated by the VM, by allocation category. |
-| `beam_resource_count` | gauge | — | `kind` = `"process"` \| `"port"` \| `"atom"` \| `"ets"` | Live processes, ports, atoms and ETS tables. |
-| `beam_resource_limit` | gauge | — | `kind` = `"process"` \| `"port"` \| `"atom"` \| `"ets"` | Configured ceiling for processes, ports, atoms and ETS tables. |
+| `beam_resources_live` | gauge | — | `kind` = `"process"` \| `"port"` \| `"atom"` \| `"ets"` | Live processes, ports, atoms and ETS tables. |
+| `beam_resources_limit` | gauge | — | `kind` = `"process"` \| `"port"` \| `"atom"` \| `"ets"` | Configured ceiling for processes, ports, atoms and ETS tables. |
 | `beam_run_queue_length` | gauge | — | `kind` = `"total"` \| `"cpu"` \| `"io"` | Processes and ports ready to run, by run-queue class. |
 | `beam_scheduler_utilization_ratio` | gauge | `ratio` | `type` = `"normal"` \| `"dirty_cpu"` \| `"dirty_io"` | Fraction of wall time the schedulers of each type spent working, 0..1. |
 | `beam_garbage_collections_total` | sum | — | — | Garbage collections run since the VM started. |
@@ -62,7 +62,7 @@ Polled only — none of this is sourced from `:telemetry`.
 
 | Default interval | Metrics |
 |---|---|
-| 5000 ms | `beam_memory_bytes`, `beam_resource_count`, `beam_resource_limit`, `beam_run_queue_length`, `beam_scheduler_utilization_ratio`, `beam_garbage_collections_total`, `beam_memory_reclaimed_bytes_total`, `beam_uptime_seconds` |
+| 5000 ms | `beam_memory_bytes`, `beam_resources_live`, `beam_resources_limit`, `beam_run_queue_length`, `beam_scheduler_utilization_ratio`, `beam_garbage_collections_total`, `beam_memory_reclaimed_bytes_total`, `beam_uptime_seconds` |
 
 
 ## Options

@@ -6,6 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `beam_resource_count` and `beam_resource_limit` are now
+  `beam_resources_live` and `beam_resources_limit`. `_count` is reserved for
+  the companion series of a histogram or summary, and `promtool check
+  metrics` rejects a gauge that ends in it.
+
+### Fixed
+
+- An unlabelled histogram rendered `metric_sum  1.0` with two spaces between
+  the name and the value. Prometheus tolerates it; OpenMetrics parsers do
+  not. Every histogram fixture in the suite carried labels, so the unlabelled
+  branch was never exercised — found by smoke-testing the built package.
+
 ## [0.3.0] - 2026-12-26
 
 ### Changed

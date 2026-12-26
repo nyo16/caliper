@@ -57,13 +57,18 @@ defmodule Caliper.Integrations.Beam do
       doc: "Memory allocated by the VM, by allocation category."
     )
 
-    gauge(:resource_count,
+    # Named `resources_live`, not `resource_count`: `_count` is reserved for
+    # the companion series of a histogram or summary, and `promtool check
+    # metrics` rejects a gauge that ends in it. The pair reads
+    # `resources_live` / `resources_limit`, which is also the ratio you alert
+    # on.
+    gauge(:resources_live,
       measure: {__MODULE__, :resource_counts, []},
       tags: [kind: @resource_kinds],
       doc: "Live processes, ports, atoms and ETS tables."
     )
 
-    gauge(:resource_limit,
+    gauge(:resources_limit,
       measure: {__MODULE__, :resource_limits, []},
       tags: [kind: @resource_kinds],
       doc: "Configured ceiling for processes, ports, atoms and ETS tables."

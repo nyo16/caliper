@@ -108,8 +108,12 @@ defmodule Caliper.Sink.Prometheus do
 
   # The pre-rendered label fragment is `{a="1",b="2"}` or "". `le` has to go
   # inside the braces, so splice it once per series rather than per bucket line.
+  # An unlabelled series has no `{...}` to emit, so the suffix is empty rather
+  # than a space: the callers already separate the name from the value with
+  # one. Returning a space here produced `metric_sum  1.0` with two, which
+  # Prometheus tolerates but OpenMetrics parsers do not.
   defp histogram_label_fragments(name, "") do
-    {[name, "_bucket{le=\""], ?\s}
+    {[name, "_bucket{le=\""], []}
   end
 
   defp histogram_label_fragments(name, labels) do
