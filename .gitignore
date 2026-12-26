@@ -1,0 +1,16 @@
+/_build/
+/cover/
+/deps/
+/doc/
+/.fetch
+erl_crash.dump
+*.ez
+caliper-*.tar
+/tmp/
+/examples/demo/_build/
+/examples/demo/deps/
+/.expert/
+
+# Dialyzer PLTs: built artifacts, cached by CI, never committed. Listed in
+# `dialyzer: [plt_file: ...]` in mix.exs and excluded from the Hex package.
+/priv/plts/

@@ -1,0 +1,25 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+  external_labels:
+    monitor: caliper-dev
+
+scrape_configs:
+  # Path A: Caliper's Prometheus pull sink, scraped straight off the BEAM node.
+  # The demo app runs on the host, not in a container.
+  - job_name: caliper_demo_pull
+    static_configs:
+      - targets: ["host.docker.internal:9568"]
+        labels:
+          path: pull
+
+  # Path B: Caliper's OTLP push sink -> collector -> Prometheus scrape.
+  - job_name: caliper_demo_otlp
+    static_configs:
+      - targets: ["otel-collector:8889"]
+        labels:
+          path: otlp
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

@@ -1,0 +1,50 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  batch:
+    timeout: 2s
+
+exporters:
+  # Re-expose everything received over OTLP so Prometheus can scrape it.
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    namespace: ""
+    send_timestamps: true
+    metric_expiration: 5m
+    enable_open_metrics: true
+    resource_to_telemetry_conversion:
+      enabled: true
+
+  # Second path: OTLP straight into Prometheus 3.x's own OTLP receiver. Unlike
+  # remote-write and unlike the text exposition format, this path carries
+  # ExponentialHistogram through as a Prometheus *native* histogram, so it is
+  # the only one that proves Caliper's default distribution representation end
+  # to end.
+  otlphttp/prometheus:
+    metrics_endpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
+    tls:
+      insecure: true
+
+  debug:
+    verbosity: basic
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheus, otlphttp/prometheus, debug]
+  telemetry:
+    logs:
+      level: warn

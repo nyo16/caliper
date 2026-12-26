@@ -1,0 +1,87 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-26
+
+First release.
+
+### Added
+
+#### Declaration
+
+- `use Caliper` — a reporter that declares integrations, sinks and standalone
+  metrics, and starts as a single child of your supervision tree.
+- `use Caliper.Integration` — a DSL for reusable instrumentation:
+  `option`, `event`, `poll`, `tag`, `keep`/`drop`, and the four metric kinds
+  `counter`, `sum`, `gauge` and `histogram`. Blocks are rewritten to data at
+  compile time, so `opts` stays in scope for runtime-dependent event names
+  while the declaration stays inspectable.
+- Tags declared once per block and shared by every metric in it. `from:`
+  compiles to a nested map match rather than a closure; `values:` declares a
+  tag's domain, which bounds cardinality and selects dense storage.
+- Generated accessors: a literal metric name becomes
+  `MyApp.Metrics.signups(plan: "pro")`, so a typo is a compile error, and the
+  returned handle can be hoisted out of a hot path.
+
+#### Storage
+
+- Scalars in `:counters` slabs allocated with `[:write_concurrency]`, indexed
+  by arithmetic when every tag has a declared domain — no ETS on the write
+  path.
+- Distributions in per-series `:atomics`: base-2 exponential buckets indexed
+  from the IEEE exponent, with exact sum, min, max, and zero/negative counts.
+  The export-scale bias is folded into the bucket index, so storage stays
+  integer and export stays exact — sub-millisecond latencies do not round to
+  zero.
+- Cardinality bounded by construction: declared domains, a per-metric
+  `max_series` cap, and an `__other__` overflow series instead of unbounded
+  growth.
+
+#### Sinks
+
+- `Caliper.Sink.Prometheus` — text exposition, served by its own Bandit
+  listener or mounted as a `Plug` in an existing endpoint.
+- `Caliper.Sink.OTLP` — OTLP/HTTP protobuf with a hand-written encoder and no
+  protobuf dependency. Cumulative or delta temporality, exponential or
+  explicit histograms, gzip or zstd compression.
+- `Caliper.Sink.StatsD` — StatsD and DogStatsD over UDP or a Unix datagram
+  socket, packing lines into the fewest datagrams that fit the MTU.
+- All three read the same storage; a metric is declared once and exported
+  everywhere. `Caliper.Sink` is a public behaviour for writing more.
+- Push sinks advance their delta checkpoint only on a successful send, so a
+  collector outage costs a `:cumulative` sink resolution and a `:delta` sink
+  nothing — the windows merge. Transport failures are reported once per
+  distinct cause, with a recovery line, and never crash the application.
+
+#### Integrations
+
+Twenty-three, each with a generated reference page:
+
+- **Web** — `Phoenix`, `Plug`, `Bandit`, `Cowboy`, `PhoenixLiveView`,
+  `Absinthe`
+- **Data** — `Ecto`, `DBConnection`, `Redix`, `Cachex`, `Nebulex`
+- **Clients** — `Req`, `Finch`, `Tesla`, `Swoosh`
+- **Jobs** — `Oban`, `Broadway`, `Quantum`
+- **Platform** — `Beam`, `Logger`, `Distribution`, `Allocators`, `System`
+
+- `Caliper.Req.attach/2` adds the call-level span Req does not emit, so a
+  retried call is one measurement rather than N unrelated wire attempts, and
+  `route` comes free from Req's own `path_params` template.
+
+#### Tooling
+
+- `mix caliper.dashboard` — a Grafana dashboard generated from the metric
+  declarations: panels, PromQL, units, template variables and heatmaps.
+  `--check` fails when a committed dashboard drifts.
+- `mix caliper.docs` — the integration reference generated from the same
+  declarations. `--check` fails when a page drifts.
+- A local stack (`docker/docker-compose.yml`) with Prometheus, Grafana and an
+  OpenTelemetry Collector, plus a runnable demo in `examples/demo`.
+
+[Unreleased]: https://github.com/nyo16/caliper/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/nyo16/caliper/releases/tag/v0.1.0

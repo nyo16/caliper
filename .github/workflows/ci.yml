@@ -1,0 +1,486 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+    branches: [main, master]
+  schedule:
+    # Weekly sweep catches newly published Hex advisories and newest-dep breaks
+    # on a repo that may otherwise sit untouched for weeks.
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+env:
+  MIX_ENV: test
+  ELIXIR_VERSION: "1.18.3"
+  OTP_VERSION: "27.2"
+
+jobs:
+  compile:
+    name: Compile & Warnings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - name: Cache deps & build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-
+
+      - run: mix deps.get
+      - run: mix deps.compile
+      - run: mix compile --warnings-as-errors
+
+  # Every integration is guarded by `Code.ensure_loaded?`, and all 23 of them
+  # are compiled here against deps that a consumer will not have. This is the
+  # job that catches an integration referencing an optional module at compile
+  # time instead of at runtime — the failure a consumer sees first and we
+  # never would, because dev and test pull every optional dep in.
+  compile_no_optional:
+    name: Compile without optional dependencies
+    runs-on: ubuntu-latest
+    env:
+      MIX_ENV: prod
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - run: mix deps.get --only prod
+      - run: mix compile --no-optional-deps --warnings-as-errors
+
+  format:
+    name: Formatting & lock hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - name: Cache deps
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: deps
+          key: ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-
+
+      - run: mix deps.get
+      - run: mix format --check-formatted
+      # Fail if mix.lock carries entries no longer referenced by mix.exs —
+      # stale locks silently pin (and block updates of) transitive deps.
+      - run: mix deps.unlock --check-unused
+
+  credo:
+    name: Credo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - name: Cache deps & build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-
+
+      - run: mix deps.get
+      - run: mix credo --strict
+
+  deps_audit:
+    name: Deps Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - name: Cache deps & build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-
+
+      - run: mix deps.get
+      # `deps.audit` is a Mix task shipped by the mix_audit dep, so the dep
+      # must be compiled before the task exists.
+      - run: mix deps.compile
+
+      # Package retirements.
+      - run: mix hex.audit
+      # Known vulnerabilities, from the GitHub advisory database.
+      - run: mix deps.audit
+
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - name: Cache deps & build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-docs-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-docs-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-
+
+      - run: mix deps.get
+        env:
+          MIX_ENV: dev
+
+      # ex_doc only runs in :dev. `--warnings-as-errors` turns autolink drift
+      # into a build failure: a `@moduledoc false` module still referenced
+      # from a guide, or an `extras:` entry pointing at a file that moved,
+      # both warn here and nowhere else.
+      - name: Build docs with warnings as errors
+        run: mix docs --warnings-as-errors
+        env:
+          MIX_ENV: dev
+
+  # Caliper generates its own integration reference and Grafana dashboards
+  # from the metric declarations. Both are committed, so both can drift — and
+  # a stale dashboard is worse than none, because its panels still render,
+  # just empty. These checks write nothing and fail on any difference.
+  generated_artifacts:
+    name: Generated docs & dashboards are current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - name: Cache deps & build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-
+
+      - run: mix deps.get
+      - run: mix compile
+
+      - name: Integration reference pages
+        run: mix caliper.docs --check
+
+      # The demo is a separate Mix project that depends on the library by
+      # path, so it also proves `use Caliper` works from outside this repo.
+      - name: Demo dashboard
+        working-directory: examples/demo
+        run: |
+          mix deps.get
+          mix compile --warnings-as-errors
+          mix caliper.dashboard Demo.Metrics \
+            --check \
+            --out ../../docker/grafana/dashboards/demo.json \
+            --title "Caliper Demo App" \
+            --uid caliper-demo-app
+
+  test:
+    name: Tests (OTP ${{ matrix.otp }} / Elixir ${{ matrix.elixir }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The floor mix.exs admits (`elixir: "~> 1.17"`). A consumer on the
+          # oldest supported pair must get a working library, and `:counters`
+          # / `:atomics` behaviour has shifted across OTP majors.
+          - elixir: "1.17.3"
+            otp: "26.2"
+          - elixir: "1.18.3"
+            otp: "27.2"
+          - elixir: "1.18.3"
+            otp: "28"
+          - elixir: "1.19"
+            otp: "28"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ matrix.elixir }}
+          otp-version: ${{ matrix.otp }}
+
+      - name: Cache deps & build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-${{ matrix.elixir }}-${{ matrix.otp }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-${{ matrix.elixir }}-${{ matrix.otp }}-
+
+      - run: mix deps.get
+      - run: mix deps.compile
+      - run: mix compile
+      - run: mix test
+
+  # Elixir and OTP release candidates, so a breaking change lands as a yellow
+  # warning here rather than a red build on the day it ships.
+  test_preview:
+    name: Elixir preview (non-blocking)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: "1.21.0-rc.0"
+          otp-version: "29"
+
+      - run: mix deps.get
+      - run: mix compile --warnings-as-errors
+      - run: mix test
+
+  # The suite against the NEWEST versions mix.exs admits, not the lock. Every
+  # optional dep here is declared with an open `>=` bound, so a consumer's
+  # resolver picks versions this repo has never compiled against — and an
+  # integration reads another library's telemetry metadata, which is exactly
+  # the kind of contract that changes in a minor release. No cache: restored
+  # deps would be the locked ones.
+  test_newest_deps:
+    name: Tests (newest admitted deps)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - run: mix deps.unlock --all
+      - run: mix deps.get
+      - name: Resolved versions
+        run: mix deps | grep -E '^\* (telemetry|plug|bandit|finch|req|ecto|phoenix|phoenix_live_view|oban|tesla|cachex|nebulex|redix|broadway|absinthe|quantum|swoosh) '
+      - run: mix deps.compile
+      - run: mix compile --warnings-as-errors
+      - run: mix test
+
+  # The `:integration` tests are excluded by default (test_helper.exs) because
+  # they need a real OpenTelemetry Collector and a real Prometheus. They are
+  # the only proof that the hand-rolled OTLP protobuf encoder emits bytes a
+  # genuine collector accepts, and that exponential histograms survive the
+  # OTLP path as Prometheus NATIVE histograms. A unit test cannot establish
+  # either: both failures are in the other process.
+  #
+  # The same compose file developers run locally, so CI and a laptop cannot
+  # drift apart.
+  integration:
+    name: Live collector & Prometheus
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - name: Cache deps & build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-
+
+      - run: mix deps.get
+      - run: mix compile
+
+      # Grafana is not needed to assert on metrics, and starting it only adds
+      # a container to wait for.
+      - name: Start collector and Prometheus
+        run: docker compose -f docker/docker-compose.yml up -d prometheus otel-collector
+
+      - name: Wait for both to answer
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:9090/-/healthy >/dev/null \
+               && curl -sf http://localhost:13133 >/dev/null; then
+              echo "ready after ${i}s"; exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::collector or Prometheus never became healthy"
+          docker compose -f docker/docker-compose.yml logs
+          exit 1
+
+      - run: mix test --only integration
+
+      - name: Container logs on failure
+        if: failure()
+        run: docker compose -f docker/docker-compose.yml logs --tail 200
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - name: Cache deps & build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-
+
+      - run: mix deps.get
+      - run: mix deps.compile
+      - run: mix compile
+
+      # Built-in ExUnit cover tool — no extra dependency. The threshold lives
+      # in `test_coverage:` in mix.exs, so `mix test --cover` behaves the same
+      # here and on a laptop. It is a ratchet set just below measured
+      # coverage: raise it as coverage improves, never lower it to turn a red
+      # build green.
+      - run: mix test --cover
+
+  dialyzer:
+    name: Dialyzer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - name: Cache deps & build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-
+
+      # Separate from the build cache: the PLT takes about a minute to build
+      # and only changes when deps or the OTP/Elixir pair do.
+      - name: Cache PLTs
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: priv/plts
+          key: ${{ runner.os }}-plt-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-plt-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-
+
+      - run: mix deps.get
+      - run: mix deps.compile
+      - run: mix compile
+      # `list_unused_filters: true` in mix.exs fails the build on a stale
+      # entry in .dialyzer_ignore.exs, so a fixed upstream spec cannot keep
+      # masking a real warning.
+      - run: mix dialyzer
+
+  publish:
+    name: Publish to Hex
+    runs-on: ubuntu-latest
+    needs:
+      [
+        compile,
+        compile_no_optional,
+        format,
+        credo,
+        deps_audit,
+        docs,
+        generated_artifacts,
+        test,
+        test_newest_deps,
+        integration,
+        coverage,
+        dialyzer
+      ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    # HEX_API_KEY lives in the `hex` environment, not in repo secrets, so only
+    # this job can read it.
+    environment: hex
+    # This job holds the Hex key: actions are pinned to commit SHAs (a moved
+    # tag cannot inject code here) and checkout leaves no token in .git.
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      # A tag that disagrees with mix.exs publishes a version nobody can find
+      # from the repo.
+      - name: Check release version against tag
+        run: |
+          elixir -e 'Mix.start(); Mix.Project.in_project(:caliper, ".", fn _ -> [tag] = System.argv(); ^tag = "v" <> Mix.Project.config()[:version] end)' "$GITHUB_REF_NAME"
+
+      - run: MIX_ENV=dev mix deps.get --check-locked
+      - run: MIX_ENV=dev mix compile --warnings-as-errors
+
+      - name: Publish Caliper
+        env:
+          MIX_ENV: dev
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+        run: mix hex.publish --yes
