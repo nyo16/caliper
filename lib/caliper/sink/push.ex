@@ -53,35 +53,65 @@ defmodule Caliper.Sink.Push do
   def init(opts) do
     Process.flag(:trap_exit, true)
 
-    transport = Keyword.fetch!(opts, :transport)
+    state = %{
+      reporter: Keyword.fetch!(opts, :reporter),
+      sink: Keyword.fetch!(opts, :sink),
+      label: Keyword.fetch!(opts, :label),
+      transport: Keyword.fetch!(opts, :transport),
+      transport_opts: opts,
+      transport_state: nil,
+      interval: Keyword.get(opts, :export_interval, 10_000),
+      temporality: Keyword.get(opts, :temporality, :cumulative),
+      histograms: Keyword.get(opts, :histograms, :exponential),
+      # Checked here rather than at the first export: an unknown encoding is a
+      # typo in configuration, not a transient failure, and it should stop the
+      # reporter at boot where someone will see it.
+      encoding: encoding(opts),
+      avro_framing: Keyword.get(opts, :avro_framing, :ocf),
+      avro_schema_id: Keyword.get(opts, :avro_schema_id, 0),
+      scope: {"caliper", Application.spec(:caliper, :vsn) |> to_string()},
+      prev: %{},
+      window_start: System.system_time(:nanosecond),
+      fault: nil
+    }
 
-    case transport.init(opts) do
+    # The transport is connected lazily, and a failure to connect leaves the
+    # sink running rather than stopping it.
+    #
+    # A broker or collector that is not up yet is the normal case — during a
+    # deploy, in a test run, on a laptop without the docker stack — and it is
+    # transient. Stopping here would take the reporter's supervisor down with
+    # it and, through `rest_for_one`, the application behind it: an
+    # unreachable *metrics* backend would become an outage. Instead the sink
+    # retries on each tick and reports through the same fault collapsing as
+    # any other failure.
+    state = connect(state)
+
+    schedule(state)
+    {:ok, state}
+  end
+
+  # Only ever called with no transport state: once from `init/1`, and from
+  # `export/1`'s disconnected clause.
+  defp connect(%{transport_state: nil} = state) do
+    case state.transport.init(state.transport_opts) do
       {:ok, transport_state} ->
-        state = %{
-          reporter: Keyword.fetch!(opts, :reporter),
-          sink: Keyword.fetch!(opts, :sink),
-          label: Keyword.fetch!(opts, :label),
-          transport: transport,
-          transport_state: transport_state,
-          interval: Keyword.get(opts, :export_interval, 10_000),
-          temporality: Keyword.get(opts, :temporality, :cumulative),
-          histograms: Keyword.get(opts, :histograms, :exponential),
-          encoding: encoding(opts),
-          avro_framing: Keyword.get(opts, :avro_framing, :ocf),
-          avro_schema_id: Keyword.get(opts, :avro_schema_id, 0),
-          scope: {"caliper", Application.spec(:caliper, :vsn) |> to_string()},
-          prev: %{},
-          window_start: System.system_time(:nanosecond),
-          fault: nil
-        }
-
-        schedule(state)
-        {:ok, state}
+        %{state | transport_state: transport_state}
 
       {:error, reason} ->
-        {:stop, reason}
+        report({:error, {:connect, class(reason)}, describe(reason)}, state)
     end
   end
+
+  # A transport reports a configuration problem as a string and a connection
+  # problem as a term; both have to collapse to something stable.
+  defp class(reason) when is_binary(reason), do: :config
+  defp class(reason) when is_atom(reason), do: reason
+  defp class(reason) when is_tuple(reason) and tuple_size(reason) > 0, do: elem(reason, 0)
+  defp class(_reason), do: :unknown
+
+  defp describe(reason) when is_binary(reason), do: reason
+  defp describe(reason), do: "could not connect: #{inspect(reason)}"
 
   @impl true
   def handle_info(:export, state) do
@@ -97,6 +127,8 @@ defmodule Caliper.Sink.Push do
   end
 
   @impl true
+  def terminate(_reason, %{transport_state: nil}), do: :ok
+
   def terminate(_reason, state) do
     export(state)
 
@@ -112,6 +144,15 @@ defmodule Caliper.Sink.Push do
   # ---------------------------------------------------------------------------
   # Export
   # ---------------------------------------------------------------------------
+
+  defp export(%{transport_state: nil} = state) do
+    case connect(state) do
+      # Still down. The snapshot is not taken and the checkpoint does not
+      # move, so nothing is lost by waiting for the next tick.
+      %{transport_state: nil} = state -> state
+      state -> export(state)
+    end
+  end
 
   defp export(state) do
     snapshot = Snapshot.take(state.reporter, sink: state.sink)
@@ -297,6 +338,9 @@ defmodule Caliper.Sink.Push do
     %{state | fault: %{signature: signature, count: 1, since: now, last_logged: now}}
   end
 
+  # Before the first successful connect there is no transport state to ask,
+  # and the sink's own label is the only thing it can honestly name.
+  defp target(%{transport_state: nil, label: label}), do: label
   defp target(state), do: state.transport.target(state.transport_state)
 
   defp noun(1), do: "export"

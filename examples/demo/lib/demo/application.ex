@@ -65,18 +65,34 @@ defmodule Demo.Application do
     )
   end
 
-  # A sink is on when its module and its optional dependency are both loadable
-  # and it has not been switched off by name: `OTLP=0`, `KAFKA=0`, `PUBSUB=0`,
-  # or `--no-otlp` / `--no-kafka` / `--no-pubsub`.
+  # OTLP is on unless switched off; Kafka and Pub/Sub are off unless switched
+  # on. The asymmetry is deliberate.
+  #
+  # A collector that is not listening costs one failed HTTP request per
+  # interval, which the sink collapses into a single log line. A broker that
+  # is not listening costs the same at the sink, but `brod` also supervises
+  # its own client, which crash-restarts on a 10s cycle for as long as the
+  # broker is missing. That is upstream behaviour and correct for an
+  # application that needs Kafka; it is just noise for a demo that someone
+  # ran to look at a dashboard.
+  #
+  #     KAFKA=1 PUBSUB=1 mix run --no-halt   # with docker/ up
+  #     OTLP=0 mix run --no-halt             # no stack at all
+  @default_on [Caliper.Sink.OTLP]
+
   defp enabled?(module) do
     flag = module |> Module.split() |> List.last() |> String.upcase()
     switch = "--no-" <> String.downcase(flag)
+    on_by_default? = module in @default_on
 
     cond do
+      not Code.ensure_loaded?(module) -> false
       System.get_env(flag) == "0" -> false
       switch in System.argv() -> false
-      not Code.ensure_loaded?(module) -> false
-      true -> true
+      on_by_default? -> true
+      System.get_env(flag) == "1" -> true
+      "--" <> String.downcase(flag) in System.argv() -> true
+      true -> false
     end
   end
 

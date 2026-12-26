@@ -149,8 +149,7 @@ defmodule Caliper.Sink.Kafka do
       topic = Keyword.get(opts, :topic, @default_topic)
 
       with :ok <- ensure_brod(),
-           {:ok, owns_client?} <- ensure_client(client, opts),
-           :ok <- ensure_producer(client, topic, opts) do
+           {:ok, owns_client?} <- ensure_client(client, opts) do
         {:ok,
          %{
            client: client,
@@ -216,7 +215,7 @@ defmodule Caliper.Sink.Kafka do
     end
 
     defp ensure_client(client, opts) do
-      case :brod.start_client(endpoints(opts), client, Keyword.get(opts, :client_config, [])) do
+      case :brod.start_client(endpoints(opts), client, client_config(opts)) do
         :ok ->
           {:ok, true}
 
@@ -230,13 +229,20 @@ defmodule Caliper.Sink.Kafka do
       end
     end
 
-    defp ensure_producer(client, topic, opts) do
-      config = Keyword.get(opts, :producer_config, [])
-
-      case :brod.start_producer(client, topic, config) do
-        :ok -> :ok
-        {:error, reason} -> {:error, "Caliper.Sink.Kafka topic #{topic}: #{inspect(reason)}"}
-      end
+    # `auto_start_producers` lets `brod` create the topic's producer on the
+    # first send instead of requiring one up front.
+    #
+    # Calling `start_producer/3` eagerly fails when no broker is reachable,
+    # and retrying it on every export accumulates restarts inside `brod_sup`
+    # until brod's own supervisor gives up — so a metrics sink would end up
+    # taking down the Kafka client the application might also be using. Let
+    # brod own reconnection, which it already does well, and treat a send
+    # failure as the transient thing it is.
+    defp client_config(opts) do
+      opts
+      |> Keyword.get(:client_config, [])
+      |> Keyword.put_new(:auto_start_producers, true)
+      |> Keyword.put_new(:default_producer_config, Keyword.get(opts, :producer_config, []))
     end
 
     # `brod` wants `[{charlist, integer}]`; accept the shapes people actually

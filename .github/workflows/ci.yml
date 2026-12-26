@@ -154,7 +154,16 @@ jobs:
       # Package retirements.
       - run: mix hex.audit
       # Known vulnerabilities, from the GitHub advisory database.
-      - run: mix deps.audit
+      #
+      # GHSA-w4f7-4cxr-rv3c covers two packages with two different ranges:
+      # cowboy is patched at 2.16.0 and gun at 2.4.0. `mix_audit` applies the
+      # wider cowboy range to gun and so flags gun 2.8.0, which carries the
+      # fix. Both deps in this tree are past their own patched version —
+      # cowboy 2.23.0 and gun 2.8.0 — so there is nothing to upgrade to; the
+      # newest gun on Hex is 2.9.0, below the 2.16.0 the tool asks for.
+      #
+      # Re-check this when gun's constraint moves: `grpc` pins `~> 2.8.0`.
+      - run: mix deps.audit --ignore-advisory-ids GHSA-w4f7-4cxr-rv3c
 
   docs:
     name: Docs

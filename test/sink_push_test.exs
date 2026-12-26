@@ -190,31 +190,54 @@ defmodule Caliper.SinkPushTest do
       assert length(Recorder.sent()) == 1
     end
 
-    test "init refusing stops the sink with the reason" do
-      defmodule Refuses do
+    # A broker that is not up yet must not take the reporter down with it,
+    # and through a `rest_for_one` supervisor, the application behind it. An
+    # unreachable metrics backend is not an outage.
+    test "a transport that cannot connect leaves the sink running and retries" do
+      defmodule Flaky do
         @moduledoc false
         @behaviour Caliper.Sink.Transport
 
-        @impl true
-        def init(_opts), do: {:error, "no credentials"}
+        def start, do: Agent.start_link(fn -> false end, name: __MODULE__)
+        def allow, do: Agent.update(__MODULE__, fn _ -> true end)
 
         @impl true
-        def target(_), do: "refuses"
+        def init(_opts) do
+          if Agent.get(__MODULE__, & &1), do: {:ok, %{}}, else: {:error, :econnrefused}
+        end
+
+        @impl true
+        def target(_), do: "flaky"
 
         @impl true
         def send(_payload, _state), do: :ok
       end
 
-      Process.flag(:trap_exit, true)
+      start_supervised!(%{id: Flaky, start: {Flaky, :start, []}})
 
-      assert {:error, "no credentials"} =
-               Push.start_link(
+      sink =
+        start_supervised!(%{
+          id: :flaky_sink,
+          start:
+            {Push, :start_link,
+             [
+               [
                  reporter: Reporter,
-                 sink: :refuses,
-                 suffix: Refuses,
-                 label: "Refuses",
-                 transport: Refuses
-               )
+                 sink: :flaky,
+                 suffix: Flaky,
+                 label: "Flaky",
+                 transport: Flaky,
+                 export_interval: 60_000
+               ]
+             ]}
+        })
+
+      assert Process.alive?(sink)
+
+      # The broker comes up; the next export connects and succeeds.
+      Flaky.allow()
+      assert :ok = Push.flush(Reporter, Flaky)
+      assert Process.alive?(sink)
     end
   end
 
