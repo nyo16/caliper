@@ -53,5 +53,20 @@ defmodule Caliper.Sink.Transport do
   @doc "Releases anything `init/1` acquired."
   @callback close(state()) :: :ok
 
-  @optional_callbacks close: 1, max_payload_bytes: 1
+  @doc """
+  Whether a failure means the transport state is no longer usable.
+
+  Most failures are transient and the same state works again on the next
+  tick. A few mean the thing `init/1` built is gone for good — a `brod`
+  client whose supervisor gave up, for instance — and retrying against it
+  would fail forever. Returning `true` makes `Caliper.Sink.Push` discard the
+  state and run `init/1` again.
+
+  Defaults to `false`, which is the safe answer: a transport that never
+  reconnects is a bug, but one that reconnects on every blip is a reconnect
+  storm.
+  """
+  @callback stale?(signature(), state()) :: boolean()
+
+  @optional_callbacks close: 1, max_payload_bytes: 1, stale?: 2
 end

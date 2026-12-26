@@ -20,6 +20,7 @@ defmodule Caliper.OTLP.Json do
   # The snapshot traversal and all delta arithmetic live in `Caliper.Point`.
 
   alias Caliper.Metric
+  alias Caliper.Naming
   alias Caliper.Point
   alias Caliper.Snapshot
 
@@ -54,7 +55,12 @@ defmodule Caliper.OTLP.Json do
   def request(resource, {scope_name, scope_version}, metrics) do
     [
       ~s({"resourceMetrics":[{"resource":{"attributes":),
-      JSON.encode_to_iodata!(attributes(resource)),
+      # Resource values come straight from user configuration and are not
+      # pre-normalized the way a point's labels are, so they are converted
+      # here. `stringValue` must be a string even when the value is a number.
+      JSON.encode_to_iodata!(
+        attributes(Enum.map(resource, fn {k, v} -> {k, Naming.to_str(v)} end))
+      ),
       ~s(},"scopeMetrics":[{"scope":),
       JSON.encode_to_iodata!(%{"name" => scope_name, "version" => scope_version}),
       ~s(,"metrics":[),
@@ -158,9 +164,12 @@ defmodule Caliper.OTLP.Json do
     }
   end
 
+  # Values arrive already normalized by `Caliper.Point`, which uses the
+  # library's total `Naming.to_str/1`. Calling `to_string/1` here would
+  # reintroduce a raise on a tuple-valued tag.
   defp attributes(pairs) do
     for {k, v} <- pairs do
-      %{"key" => to_string(k), "value" => %{"stringValue" => to_string(v)}}
+      %{"key" => Naming.to_str(k), "value" => %{"stringValue" => v}}
     end
   end
 end

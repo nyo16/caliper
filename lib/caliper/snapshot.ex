@@ -22,7 +22,14 @@ defmodule Caliper.Snapshot do
 
   @gauge_unset Caliper.Store.gauge_unset()
 
-  defstruct [:name, :time_unix_nano, :start_time_unix_nano, :resource, series: []]
+  defstruct [
+    :name,
+    :time_unix_nano,
+    :start_time_unix_nano,
+    :resource,
+    global_tags: [],
+    series: []
+  ]
 
   @type point ::
           {:scalar, number()}
@@ -41,6 +48,7 @@ defmodule Caliper.Snapshot do
           time_unix_nano: integer(),
           start_time_unix_nano: integer(),
           resource: map(),
+          global_tags: [{atom(), String.t()}],
           series: [series()]
         }
 
@@ -61,6 +69,7 @@ defmodule Caliper.Snapshot do
           metrics: metrics,
           catalog_tab: tab,
           resource: resource,
+          global_tags: global_tags,
           started_at: started
         ),
         opts
@@ -88,11 +97,16 @@ defmodule Caliper.Snapshot do
       end)
       |> Enum.reverse()
 
+    # `series.labels` and `series.attrs` already have the global tags spliced
+    # in, but `series.tags` is the dense per-metric tuple and never did. An
+    # encoder that rebuilds labels from `tags` therefore has to merge them
+    # itself, so they travel with the snapshot rather than being looked up.
     %__MODULE__{
       name: name,
       time_unix_nano: System.system_time(:nanosecond),
       start_time_unix_nano: started,
       resource: resource,
+      global_tags: global_tags,
       series: series
     }
   end

@@ -44,21 +44,33 @@ defmodule Demo.Application do
   defp push_sinks do
     Enum.filter(
       [
+        # `resource:` is what makes the three transports distinguishable at
+        # the collector. Without it all three send byte-identical series, so
+        # one silently failing looks exactly like one that works — the other
+        # two keep filling the same series. That is the single thing this
+        # stack exists to show.
         {Caliper.Sink.OTLP,
-         [endpoint: "http://localhost:4318", export_interval: 5_000, temporality: :cumulative]},
+         [
+           endpoint: "http://localhost:4318",
+           export_interval: 5_000,
+           temporality: :cumulative,
+           resource: %{"caliper.transport" => "otlp_http"}
+         ]},
         {Caliper.Sink.Kafka,
          [
            endpoints: [{"localhost", 29_092}],
            topic: "otlp_metrics",
            export_interval: 5_000,
-           temporality: :cumulative
+           temporality: :cumulative,
+           resource: %{"caliper.transport" => "kafka"}
          ]},
         {Caliper.Sink.PubSub,
          [
            project_id: "caliper-demo",
            topic: "caliper-metrics",
            export_interval: 5_000,
-           temporality: :cumulative
+           temporality: :cumulative,
+           resource: %{"caliper.transport" => "pubsub"}
          ]}
       ],
       fn {module, _opts} -> enabled?(module) end

@@ -14,6 +14,7 @@ defmodule Caliper.Point do
 
   alias Caliper.Histogram
   alias Caliper.Metric
+  alias Caliper.Naming
   alias Caliper.Snapshot
 
   @type value ::
@@ -34,6 +35,7 @@ defmodule Caliper.Point do
   @spec take(Snapshot.t(), map()) :: {[{Metric.t(), [t()]}], map()}
   def take(%Snapshot{} = snapshot, state) do
     now = snapshot.time_unix_nano
+    globals = Enum.map(snapshot.global_tags, fn {k, v} -> {k, Naming.to_str(v)} end)
 
     start =
       case state.temporality do
@@ -47,7 +49,7 @@ defmodule Caliper.Point do
       |> Enum.map_reduce(%{}, fn {metric, series}, prev ->
         {points, prev} =
           Enum.flat_map_reduce(series, prev, fn s, prev ->
-            point(metric, s, start, now, state, prev)
+            point(metric, s, globals, start, now, state, prev)
           end)
 
         {{metric, points}, prev}
@@ -60,20 +62,20 @@ defmodule Caliper.Point do
 
   # A gauge is a reading, not an accumulation: there is nothing to subtract,
   # and its start time is meaningless, so it is zero rather than the window.
-  defp point(%Metric{kind: :gauge} = m, s, _start, now, _state, prev) do
+  defp point(%Metric{kind: :gauge} = m, s, globals, _start, now, _state, prev) do
     {:scalar, value} = s.point
-    {[build(m, :gauge, s, 0, now, scalar(value * m.scale))], prev}
+    {[build(m, :gauge, s, globals, 0, now, scalar(value * m.scale))], prev}
   end
 
   # --- counters and sums -----------------------------------------------------
 
-  defp point(%Metric{} = m, %{point: {:scalar, value}} = s, start, now, state, prev) do
+  defp point(%Metric{} = m, %{point: {:scalar, value}} = s, globals, start, now, state, prev) do
     key = {m.id, s.tags}
     value = value * m.scale
 
     case state.temporality do
       :cumulative ->
-        {[build(m, :sum, s, start, now, scalar(value))], Map.put(prev, key, value)}
+        {[build(m, :sum, s, globals, start, now, scalar(value))], Map.put(prev, key, value)}
 
       :delta ->
         delta = value - Map.get(state.prev, key, 0)
@@ -85,7 +87,7 @@ defmodule Caliper.Point do
         if delta == 0 and Map.has_key?(state.prev, key) do
           {[], prev}
         else
-          {[build(m, :sum, s, start, now, scalar(delta))], prev}
+          {[build(m, :sum, s, globals, start, now, scalar(delta))], prev}
         end
     end
   end
@@ -95,6 +97,7 @@ defmodule Caliper.Point do
   defp point(
          %Metric{kind: :histogram} = m,
          %{point: {:histogram, read}} = s,
+         globals,
          start,
          now,
          st,
@@ -114,7 +117,7 @@ defmodule Caliper.Point do
     if emitted.count == 0 do
       {[], prev}
     else
-      {[build(m, :histogram, s, start, now, histogram(m, emitted, st.histograms))], prev}
+      {[build(m, :histogram, s, globals, start, now, histogram(m, emitted, st.histograms))], prev}
     end
   end
 
@@ -122,12 +125,27 @@ defmodule Caliper.Point do
   # obvious fields is what it looks like: `series.tags` is a values-only tuple
   # used to deduplicate series, and `series.attrs` is already-encoded protobuf
   # bytes for the OTLP path. The keys live on the metric.
-  defp build(metric, kind, series, start, time, value) do
+  #
+  # The globals go first, matching the order `Registrar.render_labels/3` and
+  # `Registrar.otlp_attrs/3` already use, so every encoding agrees on a
+  # series' identity. Leaving them out here silently dropped them from the
+  # JSON and Avro encodings while Prometheus and OTLP protobuf kept them.
+  #
+  # `Naming.to_str/1` rather than `to_string/1`: it is total, where
+  # `to_string/1` raises on a tuple or map and renders a charlist as text.
+  # A raise here would reach `Caliper.Sink.Push.export/1`, which has no
+  # rescue, and losing the sink loses the delta checkpoint with it.
+  defp build(metric, kind, series, globals, start, time, value) do
+    pairs =
+      metric.tags
+      |> Enum.zip(Tuple.to_list(series.tags))
+      |> Enum.map(fn {k, v} -> {k, Naming.to_str(v)} end)
+
     %{
       metric: metric,
       kind: kind,
       series: series,
-      labels: Enum.zip(metric.tags, Tuple.to_list(series.tags)),
+      labels: globals ++ pairs,
       start: start,
       time: time,
       value: value

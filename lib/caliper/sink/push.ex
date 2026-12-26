@@ -69,6 +69,12 @@ defmodule Caliper.Sink.Push do
       encoding: encoding(opts),
       avro_framing: Keyword.get(opts, :avro_framing, :ocf),
       avro_schema_id: Keyword.get(opts, :avro_schema_id, 0),
+      # Merged over the reporter's resource. Two push sinks otherwise send
+      # byte-identical series, so a collector receiving both cannot tell them
+      # apart — and a transport that silently stops delivering looks exactly
+      # like one that is working, because the other is still filling the same
+      # series.
+      resource: Map.new(Keyword.get(opts, :resource, %{})),
       scope: {"caliper", Application.spec(:caliper, :vsn) |> to_string()},
       prev: %{},
       window_start: System.system_time(:nanosecond),
@@ -155,7 +161,11 @@ defmodule Caliper.Sink.Push do
   end
 
   defp export(state) do
-    snapshot = Snapshot.take(state.reporter, sink: state.sink)
+    snapshot =
+      state.reporter
+      |> Snapshot.take(sink: state.sink)
+      |> put_resource(state.resource)
+
     {metrics, prev} = encode(snapshot, state)
 
     case metrics do
@@ -168,12 +178,27 @@ defmodule Caliper.Sink.Push do
           |> chunk(max_payload_bytes(state))
           |> send_all(snapshot.resource, state)
 
-        state = report(result, state)
+        state = result |> report(state) |> discard_if_stale(result)
 
         case result do
           :ok -> commit(state, prev, snapshot.time_unix_nano)
           {:error, _, _} -> state
         end
+    end
+  end
+
+  # A transport whose state is dead stays dead: every later send fails the
+  # same way. Dropping it makes the next tick run `init/1` again. Transports
+  # that do not implement `stale?/2` keep their state, which is the right
+  # default for the ones whose state is only configuration.
+  defp discard_if_stale(state, :ok), do: state
+
+  defp discard_if_stale(state, {:error, signature, _message}) do
+    if function_exported?(state.transport, :stale?, 2) and
+         state.transport.stale?(signature, state.transport_state) do
+      %{state | transport_state: nil}
+    else
+      state
     end
   end
 
@@ -263,6 +288,11 @@ defmodule Caliper.Sink.Push do
     # oversized metric is a clearer failure than silently dropping it here.
     Enum.reverse([Enum.reverse(current) | chunks])
   end
+
+  defp put_resource(snapshot, resource) when map_size(resource) == 0, do: snapshot
+
+  defp put_resource(snapshot, resource),
+    do: %{snapshot | resource: Map.merge(snapshot.resource, resource)}
 
   # Every encoder hands back iodata, so one measure covers all three.
   defp measure(metric), do: IO.iodata_length(metric)

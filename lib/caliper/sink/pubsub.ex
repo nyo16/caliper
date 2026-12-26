@@ -143,7 +143,20 @@ defmodule Caliper.Sink.PubSub do
           {:error, {:publish, signature(error)},
            "#{target(state)} publish failed: #{describe(error)}"}
       end
+    catch
+      # `pubsub_grpc` catches a Gun connection process exiting and converts it
+      # to `{:error, %Error{code: :unavailable}}`, but any other exit — a pool
+      # checkout timeout, the pool supervisor restarting — propagates to the
+      # caller. Without this the sink dies and takes the delta checkpoint with
+      # it, so the next export would emit the whole cumulative value as one
+      # window.
+      :exit, reason ->
+        {:error, {:exit, exit_class(reason)},
+         "#{target(state)} publisher unavailable: #{inspect(reason)}"}
     end
+
+    defp exit_class(reason) when is_tuple(reason) and tuple_size(reason) > 0, do: elem(reason, 0)
+    defp exit_class(reason), do: reason
 
     # `PubsubGrpc.Error` carries `code`, `message`, `details` and
     # `grpc_status`. `code` is a closed set of atoms and is stable across

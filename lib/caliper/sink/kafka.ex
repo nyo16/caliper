@@ -94,6 +94,9 @@ defmodule Caliper.Sink.Kafka do
       `brod` partitioner function.
     * `:key` — message key, default the node name. Only meaningful with
       `partition: :hash`.
+    * `:resource` — resource attributes merged over the reporter's, so two
+      push sinks produce distinguishable series. Without it a transport that
+      stops delivering is invisible.
     * `:encoding` — `:otlp_proto` (default), `:otlp_json` or `:avro`.
     * `:avro_framing` — `:ocf` (default), `:confluent` or `:raw`.
     * `:avro_schema_id` — schema id for `:confluent` framing, default 0.
@@ -188,6 +191,15 @@ defmodule Caliper.Sink.Kafka do
         {:error, {:exit, class(reason)},
          "#{target(state)} producer unavailable: #{inspect(reason)}"}
     end
+
+    # `brod_sup` restarts a client on a delay, but it gives up permanently
+    # after enough failures. Once that happens the client id names nothing,
+    # and every later produce fails the same way — so the state is discarded
+    # and `init/1` runs again, which starts a fresh client.
+    @impl true
+    def stale?({:produce, :client_down}, _state), do: true
+    def stale?({:exit, :noproc}, _state), do: true
+    def stale?(_signature, _state), do: false
 
     # Only a client this sink started is torn down; one that was already
     # running belongs to the application and outlives the sink.

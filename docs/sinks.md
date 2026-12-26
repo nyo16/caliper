@@ -194,6 +194,26 @@ Avro datums carry no schema, so `:avro_framing` says where a reader gets one:
 five-byte Schema Registry prefix with `:avro_schema_id`, and `:raw` writes
 nothing.
 
+### Telling two push sinks apart
+
+Every sink reads the same storage and the reporter's resource is built once,
+so two push sinks send byte-identical series. A collector receiving both
+cannot distinguish them — and a transport that silently stops delivering
+looks exactly like one that is working, because the other is still filling
+the same series.
+
+`:resource` is merged over the reporter's resource per sink, which is enough
+to separate them:
+
+```elixir
+sink Caliper.Sink.OTLP,  resource: %{"caliper.transport" => "otlp_http"}
+sink Caliper.Sink.Kafka, resource: %{"caliper.transport" => "kafka"}
+```
+
+With the collector's `resource_to_telemetry_conversion` enabled that becomes
+a label, so `count by (caliper_transport) (...)` shows one series per live
+transport and a missing one is visible.
+
 ### Message size, and what splitting costs
 
 Kafka's default `max.message.bytes` is 1 MiB and Pub/Sub caps a request at

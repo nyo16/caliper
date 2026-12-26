@@ -30,8 +30,31 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Screenshots of the generated dashboards in the README, carried in the Hex
   package so they render on HexDocs as well as GitHub.
 
+### Fixed
+
+- **`global_tags` were dropped by the `:otlp_json` and `:avro` encodings.**
+  They are merged into the pre-rendered Prometheus labels and OTLP protobuf
+  attributes, but not into the per-metric tag tuple the two new encoders
+  rebuilt labels from — so a reporter tagged `env: "prod"` published series
+  over Kafka or Pub/Sub that a consumer could not tell from staging's.
+- A tag value that is not a binary could crash the export loop. Both new
+  encoders called `to_string/1`, which raises on a tuple or map and renders a
+  charlist as text, rather than the library's total `Naming.to_str/1`. The
+  raise reached `Caliper.Sink.Push.export/1`, which has no rescue, so the
+  sink died and took the delta checkpoint with it — and under `:delta` the
+  next export emitted the whole cumulative value as one window.
+- `Caliper.Sink.PubSub` now catches an exiting publisher the way the Kafka
+  sink already did. `pubsub_grpc` converts a Gun connection exit into an
+  error tuple but lets other exits propagate.
+
 ### Changed
 
+- Push sinks take a `:resource` option, merged over the reporter's resource.
+  Two push sinks otherwise send byte-identical series, so a transport that
+  stops delivering is indistinguishable from one that works.
+- A transport may implement `stale?/2` to say a failure means its state is
+  unusable; the sink then discards it and reconnects rather than retrying
+  against a `brod` client whose supervisor has given up.
 - The export loop, delta checkpoint and fault collapsing shared by every push
   sink moved into `Caliper.Sink.Push`, with transports behind
   `Caliper.Sink.Transport`. The snapshot traversal and all delta arithmetic

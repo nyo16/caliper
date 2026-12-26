@@ -150,6 +150,80 @@ defmodule Caliper.EncodingTest do
   # Avro
   # ---------------------------------------------------------------------------
 
+  # Both of these reproduce defects that the whole suite passed through: the
+  # Prometheus and OTLP-protobuf paths read pre-rendered labels, so only the
+  # two encodings that rebuild them from `series.tags` were affected.
+  describe "labels rebuilt from the snapshot" do
+    defmodule Globals do
+      @moduledoc false
+      use Caliper, otp_app: :caliper
+
+      counter(:hits, doc: "Hits", tags: [kind: ~w(a b)])
+    end
+
+    setup do
+      start_supervised!({Globals, global_tags: [env: "prod", region: "eu-west-1"]})
+      Caliper.inc(Globals, :hits, kind: "a")
+      :ok
+    end
+
+    defp globals_state do
+      %{
+        temporality: :cumulative,
+        histograms: :exponential,
+        prev: %{},
+        window_start: System.system_time(:nanosecond)
+      }
+    end
+
+    test "OTLP/JSON carries global tags, not only the per-metric ones" do
+      snapshot = Snapshot.take(Globals, sink: :test)
+      {metrics, _prev} = Json.encode(snapshot, globals_state())
+
+      attrs =
+        metrics
+        |> decode_metrics()
+        |> Enum.find(&String.contains?(&1["name"], "hits"))
+        |> get_in(["sum", "dataPoints"])
+        |> hd()
+        |> Map.fetch!("attributes")
+        |> Map.new(fn %{"key" => k, "value" => %{"stringValue" => v}} -> {k, v} end)
+
+      # Without the globals a consumer cannot tell prod from staging, and
+      # silently merges them when grouping by name and attributes.
+      assert attrs["env"] == "prod"
+      assert attrs["region"] == "eu-west-1"
+      assert attrs["kind"] == "a"
+    end
+
+    test "Avro carries global tags too" do
+      snapshot = Snapshot.take(Globals, sink: :test)
+      {datums, _prev} = Avro.Encode.encode(snapshot, globals_state())
+
+      attrs =
+        datums
+        |> Enum.map(&(&1 |> IO.iodata_to_binary() |> read_record()))
+        |> Enum.find(&String.contains?(&1.name, "hits"))
+        |> Map.fetch!(:attributes)
+
+      assert attrs["env"] == "prod"
+      assert attrs["region"] == "eu-west-1"
+      assert attrs["kind"] == "a"
+    end
+
+    test "a non-binary tag value is converted, not raised on" do
+      # `to_string/1` raises on a tuple and renders a charlist as text; the
+      # library's `Naming.to_str/1` is total. A raise here would reach
+      # `Push.export/1`, which has no rescue, so the sink would die and take
+      # the delta checkpoint with it.
+      for value <- [{1, 2}, ~c"hi", %{a: 1}, :an_atom, 42] do
+        assert is_binary(Caliper.Naming.to_str(value))
+      end
+
+      assert Caliper.Naming.to_str(~c"hi") == "104,105"
+    end
+  end
+
   describe "Avro" do
     test "the schema is valid JSON with one union covering every metric kind" do
       schema = JSON.decode!(Avro.Schema.json())

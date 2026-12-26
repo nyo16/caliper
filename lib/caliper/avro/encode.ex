@@ -14,6 +14,7 @@ defmodule Caliper.Avro.Encode do
 
   alias Caliper.Avro.Schema
   alias Caliper.Metric
+  alias Caliper.Naming
   alias Caliper.Point
   alias Caliper.Snapshot
 
@@ -28,7 +29,10 @@ defmodule Caliper.Avro.Encode do
   """
   @spec encode(Snapshot.t(), map()) :: {[iodata()], map()}
   def encode(%Snapshot{} = snapshot, state) do
-    resource = map_block(snapshot.resource)
+    # Encoded once per export rather than once per point: the resource is the
+    # same for every row, and it is the one part of an Avro row that is
+    # repeated where OTLP would share it.
+    resource = map_block(Map.to_list(snapshot.resource))
     temporality = Map.fetch!(@temporalities, state.temporality)
     {grouped, prev} = Point.take(snapshot, state)
 
@@ -168,7 +172,10 @@ defmodule Caliper.Avro.Encode do
   defp boolean(false), do: <<0>>
 
   defp string(value) when is_binary(value), do: [long(byte_size(value)), value]
-  defp string(value), do: string(to_string(value))
+
+  # `Naming.to_str/1` rather than `to_string/1`: it is total, where
+  # `to_string/1` raises on a tuple or map.
+  defp string(value), do: string(Naming.to_str(value))
 
   defp bytes(value), do: [long(byte_size(value)), value]
 
@@ -189,7 +196,7 @@ defmodule Caliper.Avro.Encode do
   defp map_block(pairs) do
     [
       long(length(pairs)),
-      Enum.map(pairs, fn {k, v} -> [string(to_string(k)), string(to_string(v))] end),
+      Enum.map(pairs, fn {k, v} -> [string(k), string(v)] end),
       long(0)
     ]
   end
