@@ -47,7 +47,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.1.0] - 2026-12-26
 
-First release.
+First release. **The `v0.1.0` tag was deleted**: it predates the
+`:telemetry.persist/0` memory fix below, so starting several reporters in one
+VM exhausts `literal_alloc` and takes the node down. Use `0.2.0` or later.
 
 ### Added
 
@@ -123,5 +125,4 @@ Twenty-three, each with a generated reference page:
   OpenTelemetry Collector, plus a runnable demo in `examples/demo`.
 
 [Unreleased]: https://github.com/nyo16/caliper/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/nyo16/caliper/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/nyo16/caliper/releases/tag/v0.1.0
+[0.2.0]: https://github.com/nyo16/caliper/releases/tag/v0.2.0

@@ -366,14 +366,15 @@ CI runs all of these plus three that only fail somewhere else:
 Requires Elixir 1.17+, OTP 26+, and `:telemetry` 1.4+ (for
 `:telemetry.persist/0`).
 
-`0.2.0` is tagged but **not published to Hex**, and the repository is private.
+`0.2.0` is tagged but **not yet published to Hex**, so depend on the tag.
 The DSL, the storage layout and the three sinks are settled and covered by
 tests; the surface most likely to move before `1.0` is the sink behaviour,
 since adding a fourth sink is the thing most likely to prove it incomplete.
 Breaking changes will be listed in [CHANGELOG.md](CHANGELOG.md).
 
-CI will not publish on a tag until the repository variable `HEX_PUBLISH` is
-set to `true`, so tagging stays free until you decide to release.
+Tagging does not publish. The release job additionally requires the
+repository variable `HEX_PUBLISH` to be `true`, so a `v*` tag builds and
+verifies without pushing anything to Hex.
 
 ## Acknowledgements
 
