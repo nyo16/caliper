@@ -278,8 +278,23 @@ defmodule Caliper.Sink.Push do
     {kind, [ClickHouse.Schema.header(kind), Enum.map(rows, &elem(&1, 1))]}
   end
 
+  # `:clickhouse` is not a general-purpose encoding: its payloads are tagged
+  # with a destination table, and only `Caliper.Sink.ClickHouse`'s transport
+  # knows what to do with one. Setting it on a Kafka or Pub/Sub sink used to
+  # be accepted at boot and then hand that transport a tuple where it expects
+  # bytes, which fails on the first export rather than in configuration.
+  @tagged_encodings [:clickhouse]
+
   defp encoding(opts) do
+    sink = Keyword.get(opts, :sink)
+
     case Keyword.get(opts, :encoding, :otlp_proto) do
+      :clickhouse when sink != :clickhouse ->
+        raise ArgumentError,
+              "encoding :clickhouse writes to ClickHouse tables and is only valid on " <>
+                "Caliper.Sink.ClickHouse; #{inspect(sink)} needs one of " <>
+                "#{inspect(@encodings -- @tagged_encodings)}"
+
       encoding when encoding in @encodings ->
         encoding
 

@@ -172,6 +172,24 @@ defmodule Caliper.ClickHouseTest do
     end
   end
 
+  describe "the encoding is not general-purpose" do
+    test "a non-ClickHouse sink is rejected at boot, not at the first export" do
+      # Its payloads are tagged with a destination table; any other transport
+      # expects bytes. Accepting it here and failing on the first export
+      # would turn a configuration mistake into a runtime one.
+      assert_raise ArgumentError, ~r/only valid on Caliper.Sink.ClickHouse/, fn ->
+        Caliper.Sink.Push.init(
+          reporter: Caliper.Test.Fixtures.Reporter,
+          sink: :kafka,
+          label: "Kafka",
+          suffix: Kafka,
+          transport: Caliper.Sink.Kafka.Transport,
+          encoding: :clickhouse
+        )
+      end
+    end
+  end
+
   describe "chunking" do
     test "never mixes tables in one chunk" do
       emit(5)

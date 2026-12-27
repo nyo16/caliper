@@ -152,9 +152,25 @@ defmodule Caliper.Histogram do
     %Explicit{bounds: List.to_tuple(stored), n_buckets: length(stored) + 1, prom_view: view}
   end
 
+  # The data model puts a usable exponential scale in [-10, 20], and
+  # Prometheus' native histograms accept -4..8 and downscale above that. A
+  # scale beyond 20 is unreadable by every consumer, and it breaks the
+  # encoding before it gets there: the bucket index is `log2(v) * 2^scale`,
+  # which at scale 28 exceeds `Int32` for an ordinary value and silently
+  # truncates the `offset` on the wire, moving the whole distribution to a
+  # different magnitude. Rejecting it at registration costs nothing, because
+  # it is a compile-time declaration.
+  @scale_range -10..20
+
   defp exponential(opts, export_scale, unit) do
     scale = Keyword.get(opts, :scale, 4)
     {lo, hi} = Keyword.get(opts, :range, default_range(unit))
+
+    unless scale in @scale_range do
+      raise ArgumentError,
+            "histogram scale #{inspect(scale)} is outside #{inspect(@scale_range)}; " <>
+              "OTLP consumers cannot represent it and the bucket index overflows Int32"
+    end
 
     factor = :math.pow(2, scale)
 
@@ -377,14 +393,35 @@ defmodule Caliper.Histogram do
 
   Leading and trailing zero buckets are trimmed, which is the only sparsification
   OTLP wants ("OTel is Prometheus with a single span").
+
+  `underflow` folds into the lowest bucket and `overflow` into the highest,
+  the same way `le_buckets/2` folds them into the first line and `+Inf`. The
+  data model requires `sum(bucket_counts) + zero_count == count`, and an
+  observation outside the index window is still counted — so leaving the two
+  out produced a point whose buckets did not add up to its own count, for
+  every push sink. A value above the window is not representable at this
+  scale; the highest bucket is where it is least wrong, and it keeps the
+  count, the sum and `max` consistent with each other.
   """
   @spec otlp_buckets(map()) :: {integer(), integer(), [non_neg_integer()]} | :not_exponential
-  def otlp_buckets(%{scheme: %Exponential{} = s, buckets: buckets}) do
-    {offset, trimmed} = trim(buckets, s.min_index)
+  def otlp_buckets(%{scheme: %Exponential{} = s, buckets: buckets} = r) do
+    {offset, trimmed} = buckets |> fold_edges(r) |> trim(s.min_index)
     {s.scale, offset, trimmed}
   end
 
   def otlp_buckets(_), do: :not_exponential
+
+  # Folded before trimming, so a histogram whose every observation overflowed
+  # still yields one non-empty bucket rather than an empty array.
+  defp fold_edges(buckets, %{underflow: 0, overflow: 0}), do: buckets
+
+  defp fold_edges(buckets, %{underflow: under, overflow: over}) do
+    last = length(buckets) - 1
+
+    buckets
+    |> List.update_at(0, &(&1 + under))
+    |> List.update_at(last, &(&1 + over))
+  end
 
   defp trim(buckets, min_index) do
     leading = Enum.take_while(buckets, &(&1 == 0)) |> length()

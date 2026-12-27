@@ -133,6 +133,23 @@ defmodule Caliper.OTLPTest do
       assert List.last(point.bucket_counts) > 0
     end
 
+    test "an observation outside the index window still lands in a bucket" do
+      # The data model requires sum(bucket_counts) + zero_count == count, and
+      # an out-of-window observation is counted. Leaving it out of the buckets
+      # produced a point whose own fields contradicted each other — on every
+      # push sink, not just one.
+      emit(5)
+      emit(10_000_000)
+
+      point = find_exp_point(encode_once(:cumulative), "caliper.demo.duration")
+
+      assert point.count == 2
+      assert Enum.sum(point.bucket_counts) + point.zero_count == point.count
+      # The overflow folds into the highest bucket, so the top of the dense
+      # array is where it shows up.
+      assert List.last(point.bucket_counts) > 0
+    end
+
     test "exponential indices are expressed in the exported unit" do
       # A 100 ms observation must land in a bucket whose boundaries bracket 100,
       # not one that brackets the raw native-time value.

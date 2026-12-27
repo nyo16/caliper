@@ -6,6 +6,47 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`Caliper.Sink.ClickHouse` inserted nothing on default options.** It
+  declared `gzip` to the server while sending uncompressed rows, because
+  huginn's `:input_compression` *states* what the caller already compressed
+  rather than compressing anything. Every insert failed with
+  `inflate failed: data error` and no rows arrived. The sink now compresses
+  the payload itself; `:compression` takes `:gzip` (default), `:deflate` or
+  `:none`. The live tests passed `compression: ""`, which is exactly what hid
+  it — they now run on defaults, and cover all three settings.
+- **An observation outside a histogram's index window was counted but put in
+  no bucket**, so an exponential point failed the data model's own invariant,
+  `sum(bucket_counts) + zero_count == count`. This affected every push sink,
+  not just ClickHouse: `le_buckets/2` already folded `underflow` and
+  `overflow` into its first line and `+Inf`, but `otlp_buckets/1` dropped
+  them. They now fold into the lowest and highest buckets, and
+  `negative_count` folds into `zero_count`, which is the only place for it in
+  a storage with no negative buckets.
+- **A histogram `scale` outside `-10..20` is now rejected at registration.**
+  The bucket index is `log2(v) * 2^scale`, which overflows `Int32` well
+  before scale 28 and silently truncated the `offset` on the wire — moving
+  the whole distribution to a different magnitude while every other field
+  still looked correct. No consumer can read such a scale anyway: Prometheus
+  caps native histograms at 8.
+- `encoding: :clickhouse` on a Kafka or Pub/Sub sink is rejected at boot.
+  Its payloads carry a destination table, so any other transport received a
+  tuple where it expects bytes and failed on the first export instead of in
+  configuration.
+- A ClickHouse insert fault is keyed by table. Two missing tables fail with
+  the same error code, and collapsing them into one fault reported the first
+  and hid the second until the heartbeat.
+
+### Changed
+
+- `Caliper.Sink.ClickHouse`'s docs no longer claim retries are made safe by
+  ClickHouse's insert deduplication. A resent export is not byte-identical —
+  it is rebuilt from a newer snapshot — so deduplication does not apply. What
+  does apply is the same all-or-nothing trade-off the Kafka and Pub/Sub sinks
+  document: under `:delta`, tables that succeeded before a later one failed
+  are counted twice, which is why `:cumulative` is the default.
+
 ## [0.7.0] - 2026-12-27
 
 ### Added
