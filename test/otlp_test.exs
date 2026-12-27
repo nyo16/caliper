@@ -155,6 +155,41 @@ defmodule Caliper.OTLPTest do
       assert point.count == 1, "the second export must carry only the new observation"
     end
 
+    test "a delta histogram omits min and max rather than reporting lifetime extremes" do
+      state = state(:delta)
+
+      # A fast observation first, so the lifetime minimum is set by a window
+      # the second export does not describe.
+      emit(1)
+      {_payload, prev} = Caliper.Sink.OTLP.encode(snapshot(), state)
+      state = %{state | prev: prev, window_start: System.system_time(:nanosecond)}
+
+      # The second window sees only slow observations: 1ms is not its minimum.
+      for ms <- [200, 300], do: emit(ms)
+      {payload, _} = Caliper.Sink.OTLP.encode(snapshot(), state)
+
+      point =
+        payload
+        |> Enum.map(&PBReader.metric(bin(&1)))
+        |> Enum.find(&(&1.name == "caliper.demo.duration"))
+        |> Map.fetch!(:points)
+        |> hd()
+
+      assert point.count == 2
+      assert point.min == nil, "lifetime min #{inspect(point.min)} is not this window's min"
+      assert point.max == nil, "lifetime max #{inspect(point.max)} is not this window's max"
+    end
+
+    test "a cumulative histogram still carries min and max" do
+      emit(7)
+      emit(99)
+
+      point = find_exp_point(encode_once(:cumulative), "caliper.demo.duration")
+
+      assert point.min == 7.0
+      assert point.max == 99.0
+    end
+
     test "unchanged cumulative counters emit nothing in delta mode" do
       state = state(:delta)
       emit()
@@ -213,6 +248,38 @@ defmodule Caliper.OTLPTest do
         end)
 
       assert log =~ "http://localhost:1"
+      assert log =~ "econnrefused"
+    end
+  end
+
+  describe "an endpoint carrying a credential" do
+    setup do
+      start_supervised!(Caliper.Test.Fixtures.Reporter)
+      emit(5)
+
+      start_supervised!({
+        Caliper.Sink.OTLP,
+        # Nothing listens here; both forms are accepted by real collectors.
+        reporter: Caliper.Test.Fixtures.Reporter,
+        endpoint: "http://ignored:s3cr3t-token@localhost:1/v1/metrics?api_key=s3cr3t-query",
+        export_interval: 60_000
+      })
+
+      :ok
+    end
+
+    test "the fault line names the host but not the secret" do
+      log =
+        capture_log(fn ->
+          :ok = Caliper.Sink.OTLP.flush(Caliper.Test.Fixtures.Reporter)
+        end)
+
+      refute log =~ "s3cr3t-token", "userinfo credential leaked into the log"
+      refute log =~ "s3cr3t-query", "query credential leaked into the log"
+
+      # Still has to be useful: the operator needs to know which endpoint.
+      assert log =~ "localhost:1"
+      assert log =~ "/v1/metrics"
       assert log =~ "econnrefused"
     end
   end

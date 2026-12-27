@@ -219,6 +219,16 @@ defmodule Caliper.Point do
 
   defp subtract(current, nil), do: current
 
+  # Every field here is recovered by subtracting the previous export — except
+  # `min` and `max`, which cannot be. Storage keeps a lifetime extreme, and
+  # there is no arithmetic that turns two lifetime minima into the minimum of
+  # the interval between them: a 2ms request at t=0 leaves `min: 2` forever,
+  # so every later delta point would claim an interval minimum it never saw.
+  # The data model makes both optional precisely because a cumulative store
+  # cannot always supply them, so a delta point omits them rather than
+  # reporting a figure that is wrong in a direction the consumer cannot
+  # detect. `count`, `sum` and the buckets still describe the interval
+  # exactly, and a quantile read off the buckets is unaffected.
   defp subtract(current, previous) do
     %{
       current
@@ -228,6 +238,8 @@ defmodule Caliper.Point do
         negative_count: current.negative_count - previous.negative_count,
         underflow: current.underflow - previous.underflow,
         overflow: current.overflow - previous.overflow,
+        min: nil,
+        max: nil,
         buckets: subtract_lists(current.buckets, previous.buckets)
     }
   end

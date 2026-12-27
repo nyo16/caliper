@@ -101,9 +101,12 @@ defmodule Caliper.Sink.OTLP do
     def init(opts) do
       ensure_httpc()
 
+      url = endpoint(opts)
+
       {:ok,
        %{
-         url: endpoint(opts),
+         url: url,
+         display: redact(url),
          headers: headers(opts),
          compression: Keyword.get(opts, :compression, :gzip),
          timeout: Keyword.get(opts, :timeout, 10_000)
@@ -111,7 +114,26 @@ defmodule Caliper.Sink.OTLP do
     end
 
     @impl true
-    def target(%{url: url}), do: url
+    def target(%{display: display}), do: display
+
+    # Every fault line names its destination, and a destination is the one
+    # piece of sink configuration that routinely carries a credential: both
+    # `https://user:token@host/v1/metrics` and a signed URL with the key in
+    # the query string are accepted by collectors and by `:httpc`. Logging
+    # either verbatim copies it into whatever ships the application's logs,
+    # which is usually a system with a wider audience than its config. The
+    # scheme, host, port and path are what makes a fault line useful; the
+    # credential adds nothing to it.
+    defp redact(url) do
+      uri = URI.parse(url)
+
+      %{
+        uri
+        | userinfo: uri.userinfo && "***",
+          query: uri.query && "***"
+      }
+      |> URI.to_string()
+    end
 
     @impl true
     def send(body, state) do
@@ -143,11 +165,11 @@ defmodule Caliper.Sink.OTLP do
           # or a request id in its error would otherwise make every failure look
           # new and defeat the collapsing.
           {:error, {:http, status},
-           "HTTP #{status} from #{state.url}: #{inspect(binary_part(response, 0, min(byte_size(response), 300)))}"}
+           "HTTP #{status} from #{state.display}: #{inspect(binary_part(response, 0, min(byte_size(response), 300)))}"}
 
         {:error, reason} ->
           {:error, {:transport, transport_class(reason)},
-           "#{state.url} unreachable: #{inspect(reason)}"}
+           "#{state.display} unreachable: #{inspect(reason)}"}
       end
     end
 

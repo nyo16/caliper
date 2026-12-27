@@ -12,8 +12,15 @@ services:
       - --web.enable-remote-write-receiver
       - --enable-feature=native-histograms,exemplar-storage
       - --web.enable-otlp-receiver
+    # Bound to loopback, not 0.0.0.0. This stack has no authentication
+    # anywhere — Prometheus has a lifecycle endpoint that reloads and shuts it
+    # down, and Grafana below grants Admin to anonymous visitors — so on a
+    # laptop joined to a café or conference network the default binding hands
+    # all of it to the subnet. Local development does not need any of it
+    # reachable off-box.
+    restart: unless-stopped
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
@@ -25,33 +32,19 @@ services:
       timeout: 3s
       retries: 20
 
-  # Single-node KRaft broker (no ZooKeeper) backing Caliper's Kafka sink.
-  #
-  # Two listeners on purpose. A Kafka client bootstraps against whatever
-  # address it is given, then immediately reconnects to the *advertised*
-  # address the broker hands back for the partition leader. With a single
-  # listener one side always loses: advertise "kafka:9092" and brod running on
-  # the host resolves nothing; advertise "localhost:9092" and the collector
-  # container dials its own loopback. So the broker advertises both names on
-  # separate listeners and each client bootstraps against the one that is
-  # routable from where it runs:
-  #
-  #   in-container clients (otel-collector) -> kafka:9092
-  #   host clients (the Elixir demo app)    -> localhost:29092
-  #
-  # The log dir is deliberately left in the container's own filesystem: the
-  # image runs as a non-root user and a named volume would be created
-  # root-owned, and a dev broker that starts clean every time is worth more
-  # here than retained messages.
+  # Receives Caliper's OTLP sink and re-exposes everything on :8889 for
+  # Prometheus to scrape. The Kafka and Pub/Sub receivers live in
+  # docker-compose.brokers.yml, which overrides this service's config file.
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.117.0
     container_name: caliper-otel-collector
     command: ["--config=/etc/otelcol/config.yaml"]
+    restart: unless-stopped
     ports:
-      - "4317:4317"   # OTLP gRPC
-      - "4318:4318"   # OTLP HTTP
-      - "8889:8889"   # Prometheus exposition of everything received via OTLP
-      - "13133:13133" # health
+      - "127.0.0.1:4317:4317"   # OTLP gRPC
+      - "127.0.0.1:4318:4318"   # OTLP HTTP
+      - "127.0.0.1:8889:8889"   # Prometheus exposition of everything received via OTLP
+      - "127.0.0.1:13133:13133" # health
     volumes:
       - ./otel/collector.yaml:/etc/otelcol/config.yaml:ro
     extra_hosts:
@@ -63,8 +56,9 @@ services:
   grafana:
     image: grafana/grafana:11.5.1
     container_name: caliper-grafana
+    restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin
