@@ -18,8 +18,12 @@ services:
   kafka:
     image: apache/kafka:3.9.0
     container_name: caliper-kafka
+    restart: unless-stopped
     ports:
-      - "29092:29092" # host-routable listener, bootstrap brod against this
+      # Loopback: a PLAINTEXT broker with no authentication and
+      # auto-topic-creation on is not something to publish to the local
+      # network. The demo runs on the host, so loopback is all it needs.
+      - "127.0.0.1:29092:29092" # host-routable listener, bootstrap brod against this
     environment:
       KAFKA_NODE_ID: "1"
       KAFKA_PROCESS_ROLES: broker,controller
@@ -94,10 +98,13 @@ services:
       - emulators
       - pubsub
       - start
+      # 0.0.0.0 *inside* the container, so the collector on the compose network
+      # can reach it; the published port below is still loopback-only.
       - --host-port=0.0.0.0:8085
       - --project=caliper-demo
+    restart: unless-stopped
     ports:
-      - "8085:8085"
+      - "127.0.0.1:8085:8085"
     healthcheck:
       # The emulator answers the real REST API, so a topic listing is both a
       # liveness check and proof that the API surface is up.
@@ -122,12 +129,10 @@ services:
       pubsub-emulator:
         condition: service_healthy
 
-  # Receives OTLP from Caliper's OTLP, Kafka and Pub/Sub sinks, re-exposes all
-  # of it for Prometheus to scrape (and mirrors it to Prometheus remote-write so
-  # both paths are proven).
-  # Swap in the collector config that adds the two broker receivers, and wait
-  # for the topic and subscription to exist: the receivers fail at startup,
-  # not lazily, if they are missing.
+  # Swaps in the collector config that adds the Kafka and Pub/Sub receivers, so
+  # all three sink transports land in the same collector. Waits for the topic
+  # and the subscription to exist: both receivers fail at startup rather than
+  # lazily when their source is missing.
   otel-collector:
     command: ["--config=/etc/otelcol/config-brokers.yaml"]
     volumes:

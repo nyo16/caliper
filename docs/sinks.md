@@ -95,6 +95,15 @@ fixed at process start).
 `:cumulative` is the default because it is the OTel exporter specification's
 default and because Prometheus-backed collectors want it.
 
+One field cannot survive the subtraction: a histogram's `min` and `max`.
+Storage keeps a lifetime extreme, and no arithmetic recovers an interval's
+minimum from two lifetime minima — a single 1 ms request pins `min` for the
+life of the process. Both are optional in the data model, so a `:delta` point
+omits them rather than reporting a figure the consumer cannot tell is wrong.
+`count`, `sum` and the buckets still describe the window exactly, and a
+quantile read off the buckets is unaffected. Under `:cumulative`, where the
+lifetime extreme *is* the right answer, both are sent.
+
 ### Exponential vs explicit histograms
 
 `:exponential` is lossless: the dense `:atomics` array *is* the OTLP

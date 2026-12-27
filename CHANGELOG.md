@@ -46,6 +46,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `Caliper.Sink.PubSub` now catches an exiting publisher the way the Kafka
   sink already did. `pubsub_grpc` converts a Gun connection exit into an
   error tuple but lets other exits propagate.
+- **A `:delta` histogram no longer reports a lifetime `min`/`max`.** Every
+  other field of a delta point is recovered by subtracting the previous
+  export, but an extreme cannot be: storage keeps a lifetime one, and no
+  arithmetic turns two lifetime minima into the minimum of the interval
+  between them. A single fast request left `min` pinned for the process's
+  life, so every later window claimed a figure it never observed. Both fields
+  are optional in the data model precisely because a cumulative store cannot
+  always supply them, and are now omitted under `:delta`. `count`, `sum` and
+  the buckets still describe the window exactly.
+- **The OTLP endpoint is redacted before it reaches a log line.** Fault lines
+  name their destination, and a destination is the one piece of sink config
+  that routinely carries a credential — both `https://user:token@host/…` and
+  a signed URL with the key in the query string are accepted by collectors.
+  Either was copied verbatim into whatever ships the application's logs,
+  usually a system with a wider audience than its configuration. Scheme,
+  host, port and path are kept; userinfo and query become `***`.
 
 ### Changed
 
@@ -68,6 +84,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Push sinks take a `:resource` option, merged over the reporter's resource.
   Two push sinks otherwise send byte-identical series, so a transport that
   stops delivering is indistinguishable from one that works.
+- Every published port in the local stack binds `127.0.0.1` instead of
+  `0.0.0.0`, and the long-running services carry `restart: unless-stopped`.
+  Nothing in the stack authenticates: Prometheus exposes a lifecycle endpoint
+  that reloads and shuts it down, Grafana grants Admin to anonymous visitors,
+  and the broker overlay adds an unauthenticated PLAINTEXT Kafka listener. On
+  a laptop joined to a café or conference network the default binding handed
+  all of it to the subnet.
 - A transport may implement `stale?/2` to say a failure means its state is
   unusable; the sink then discards it and reconnects rather than retrying
   against a `brod` client whose supervisor has given up.
