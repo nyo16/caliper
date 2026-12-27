@@ -75,8 +75,10 @@ defmodule Caliper.SinkPushTest do
     for _ <- 1..n, do: Caliper.inc(Reporter, :signups, plan: "pro")
   end
 
-  # The number of data points a payload carries, read off the wire rather than
+  # The number of metrics a payload carries, read off the wire rather than
   # inferred, so the assertion cannot drift with the encoder.
+  defp metric_count(payload), do: point_count(payload)
+
   defp point_count(payload) do
     payload
     |> PBReader.fields()
@@ -104,8 +106,11 @@ defmodule Caliper.SinkPushTest do
       emit(3)
       Caliper.observe(Reporter, :payload, 500, [])
 
-      # Small enough that each metric lands in its own request.
-      start_sink(max_payload_bytes: 4_100)
+      # Small enough to force a split. Now that the envelope is measured
+      # rather than assumed, the budget is nearly the whole limit, so this
+      # has to be genuinely small.
+      cap = 400
+      start_sink(max_payload_bytes: cap)
       :ok = flush()
 
       payloads = Recorder.sent()
@@ -117,6 +122,41 @@ defmodule Caliper.SinkPushTest do
       for payload <- payloads do
         assert [{1, {:bytes, _}} | _] = PBReader.fields(payload)
         assert point_count(payload) > 0
+
+        # The limit itself, which nothing previously checked: a splitter that
+        # produced decodable parts still over the broker's cap would have
+        # passed every earlier assertion here.
+        #
+        # One documented exception: a single metric larger than the budget is
+        # sent alone and over the limit, because splitting a metric's data
+        # points is the encoder's job, and a broker rejecting one oversized
+        # metric is a clearer failure than dropping it here silently.
+        assert byte_size(payload) <= cap or metric_count(payload) == 1,
+               "a chunk of #{metric_count(payload)} metrics exceeded the limit: " <>
+                 "#{byte_size(payload)} bytes"
+      end
+    end
+
+    # The budget is the transport's limit *less the envelope*, measured rather
+    # than assumed. A reporter whose resource attributes are larger than the
+    # old fixed 4 KB allowance would otherwise be given a budget bigger than
+    # the space available, and every message would be rejected forever.
+    test "a large resource shrinks the budget rather than overflowing the limit" do
+      emit(3)
+
+      start_sink(
+        max_payload_bytes: 6_000,
+        resource: %{"big" => String.duplicate("a", 5_000)}
+      )
+
+      :ok = flush()
+
+      payloads = Recorder.sent()
+      refute payloads == []
+
+      for payload <- payloads do
+        assert byte_size(payload) <= 6_000,
+               "resource overhead was not deducted: #{byte_size(payload)} bytes"
       end
     end
 
@@ -127,6 +167,29 @@ defmodule Caliper.SinkPushTest do
 
       assert Enum.concat(chunks) == metrics
       refute Enum.any?(chunks, &(&1 == []))
+    end
+
+    # The branch that *packs* several metrics into one chunk had no coverage
+    # at all: every earlier case used a budget small enough that each metric
+    # landed alone, so a chunker that never packed would have passed.
+    test "chunk/2 packs as many metrics as fit and no more" do
+      metrics = for _ <- 1..10, do: :binary.copy("x", 30)
+
+      # Exactly three per chunk: a fourth would be 120 > 100.
+      chunks = Push.chunk(metrics, 100)
+
+      assert Enum.map(chunks, &length/1) == [3, 3, 3, 1]
+      assert Enum.concat(chunks) == metrics
+
+      for chunk <- chunks do
+        assert IO.iodata_length(chunk) <= 100
+      end
+    end
+
+    test "chunk/2 puts everything in one chunk when it all fits" do
+      metrics = for _ <- 1..5, do: :binary.copy("x", 10)
+
+      assert [^metrics] = Push.chunk(metrics, 10_000)
     end
 
     test "a single metric larger than the budget still goes out, alone" do
@@ -198,19 +261,23 @@ defmodule Caliper.SinkPushTest do
         @moduledoc false
         @behaviour Caliper.Sink.Transport
 
-        def start, do: Agent.start_link(fn -> false end, name: __MODULE__)
-        def allow, do: Agent.update(__MODULE__, fn _ -> true end)
+        def start, do: Agent.start_link(fn -> %{up: false, sent: 0} end, name: __MODULE__)
+        def allow, do: Agent.update(__MODULE__, &%{&1 | up: true})
+        def sent, do: Agent.get(__MODULE__, & &1.sent)
 
         @impl true
         def init(_opts) do
-          if Agent.get(__MODULE__, & &1), do: {:ok, %{}}, else: {:error, :econnrefused}
+          if Agent.get(__MODULE__, & &1.up), do: {:ok, %{}}, else: {:error, :econnrefused}
         end
 
         @impl true
         def target(_), do: "flaky"
 
         @impl true
-        def send(_payload, _state), do: :ok
+        def send(_payload, _state) do
+          Agent.update(__MODULE__, &%{&1 | sent: &1.sent + 1})
+          :ok
+        end
       end
 
       start_supervised!(%{id: Flaky, start: {Flaky, :start, []}})
@@ -234,9 +301,15 @@ defmodule Caliper.SinkPushTest do
 
       assert Process.alive?(sink)
 
-      # The broker comes up; the next export connects and succeeds.
+      # `flush` replies `:ok` whether or not anything was sent, so asserting
+      # on it proves nothing. What proves the retry is a payload arriving
+      # after the transport starts accepting.
+      assert Flaky.sent() == 0
+
       Flaky.allow()
       assert :ok = Push.flush(Reporter, Flaky)
+
+      assert Flaky.sent() > 0, "the sink never retried the transport after it recovered"
       assert Process.alive?(sink)
     end
   end

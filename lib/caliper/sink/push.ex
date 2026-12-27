@@ -75,6 +75,8 @@ defmodule Caliper.Sink.Push do
       # like one that is working, because the other is still filling the same
       # series.
       resource: Map.new(Keyword.get(opts, :resource, %{})),
+      # How long the final export on shutdown may take. `0` skips it.
+      shutdown_timeout: Keyword.get(opts, :shutdown_timeout, 5_000),
       scope: {"caliper", Application.spec(:caliper, :vsn) |> to_string()},
       prev: %{},
       window_start: System.system_time(:nanosecond),
@@ -135,14 +137,36 @@ defmodule Caliper.Sink.Push do
   @impl true
   def terminate(_reason, %{transport_state: nil}), do: :ok
 
+  # The final export runs in a separate process under a deadline.
+  #
+  # A supervisor gives a child a bounded time to stop and then kills it; an
+  # export to a hung broker can exceed that, which turns an orderly shutdown
+  # into a brutal kill of the whole subtree. Running it here inline would make
+  # the sink the slowest thing in the tree exactly when something is already
+  # wrong.
   def terminate(_reason, state) do
-    export(state)
+    flush_within(state, state.shutdown_timeout)
 
     if function_exported?(state.transport, :close, 1) do
       state.transport.close(state.transport_state)
     end
 
     :ok
+  end
+
+  defp flush_within(_state, 0), do: :ok
+
+  defp flush_within(state, timeout) do
+    {pid, ref} = spawn_monitor(fn -> export(state) end)
+
+    receive do
+      {:DOWN, ^ref, :process, ^pid, _reason} -> :ok
+    after
+      timeout ->
+        Process.demonitor(ref, [:flush])
+        Process.exit(pid, :kill)
+        :ok
+    end
   end
 
   defp schedule(%{interval: interval}), do: Process.send_after(self(), :export, interval)
@@ -175,7 +199,7 @@ defmodule Caliper.Sink.Push do
       metrics ->
         result =
           metrics
-          |> chunk(max_payload_bytes(state))
+          |> chunk(budget(snapshot.resource, state))
           |> send_all(snapshot.resource, state)
 
         state = result |> report(state) |> discard_if_stale(result)
@@ -253,20 +277,33 @@ defmodule Caliper.Sink.Push do
     end
   end
 
-  # Splits encoded metrics so each OTLP request stays under the broker's
+  # The number of bytes a chunk's metrics may occupy: the transport's limit
+  # less the envelope that wraps them.
+  #
+  # The envelope is *measured*, by encoding it once per export around an empty
+  # metric list, rather than assumed. It was a fixed 4 KB allowance, which is
+  # two bugs in one: wasteful for protobuf, where the envelope is tens of
+  # bytes, and wrong for a reporter whose resource attributes exceed it — the
+  # budget would then be larger than the space actually available and every
+  # message would be rejected by the broker, forever, with nothing in the code
+  # able to notice.
+  defp budget(resource, state) do
+    case max_payload_bytes(state) do
+      :infinity -> :infinity
+      max -> max(max - measure(envelope([], resource, state)), 1)
+    end
+  end
+
+  # Splits encoded metrics so each OTLP request stays under the transport's
   # message limit. Measured on the encoded metric itself rather than estimated
   # from series counts, because a histogram with 20 buckets and a counter with
   # none differ by two orders of magnitude.
   #
-  # The envelope (resource, scope, framing) is not counted; the budget is
-  # reduced instead, which costs a little headroom and avoids re-encoding to
-  # find out.
+  # `budget` is already net of the envelope.
   @doc false
   def chunk(metrics, :infinity), do: [metrics]
 
-  def chunk(metrics, max_bytes) do
-    budget = max(max_bytes - envelope_allowance(), 1)
-
+  def chunk(metrics, budget) do
     {chunks, current, _size} =
       Enum.reduce(metrics, {[], [], 0}, fn metric, {chunks, current, size} ->
         metric_size = measure(metric)
@@ -296,11 +333,6 @@ defmodule Caliper.Sink.Push do
 
   # Every encoder hands back iodata, so one measure covers all three.
   defp measure(metric), do: IO.iodata_length(metric)
-
-  # Resource attributes plus the scope name and version, generously rounded.
-  # The OTLP/JSON envelope is the largest of the three and still well inside
-  # this.
-  defp envelope_allowance, do: 4_096
 
   # The delta checkpoint is the sink's only record of what the far side has
   # already seen, so it may only advance once the far side has it.

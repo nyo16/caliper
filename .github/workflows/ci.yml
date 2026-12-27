@@ -380,6 +380,12 @@ jobs:
 
       # Grafana is not needed to assert on metrics, and starting it only adds
       # a container to wait for.
+      #
+      # The base compose file is OTLP-only: Kafka and the ~1 GB Pub/Sub
+      # emulator live in `docker-compose.brokers.yml`. These tests exercise
+      # the OTLP encoder, so pulling a broker for them would mean the one
+      # remaining end-to-end check of that encoder goes red whenever an
+      # unrelated broker fails to start.
       - name: Start collector and Prometheus
         run: docker compose -f docker/docker-compose.yml up -d prometheus otel-collector
 

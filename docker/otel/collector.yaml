@@ -1,3 +1,10 @@
+# The OTLP-only collector: Caliper's OTLP/HTTP sink in, Prometheus out.
+#
+# The Kafka and Pub/Sub receivers live in `collector-brokers.yaml`, which
+# `docker-compose.brokers.yml` swaps in. They are not here because both exit
+# the collector process at startup if their broker is unreachable, which
+# would make this stack depend on a broker it does not otherwise need.
+
 receivers:
   otlp:
     protocols:
@@ -5,36 +12,6 @@ receivers:
         endpoint: 0.0.0.0:4318
       grpc:
         endpoint: 0.0.0.0:4317
-
-  # Caliper's Kafka sink writes the same serialized ExportMetricsServiceRequest
-  # it would have POSTed over OTLP/HTTP, so the payload needs no translation —
-  # only the transport differs. "otlp_proto" is the encoding name the Kafka
-  # receiver uses for that wire format on the metrics pipeline.
-  #
-  # Bootstraps against the in-Docker listener; see the dual-listener note in
-  # docker-compose.yml for why "localhost:29092" would be wrong from here.
-  kafka:
-    brokers: [kafka:9092]
-    topic: otlp_metrics
-    encoding: otlp_proto
-    # A stable group id means a restarted collector resumes where it stopped
-    # instead of replaying or skipping the backlog.
-    group_id: caliper-otel-collector
-    initial_offset: earliest
-
-  # Same payload again, pulled off a Pub/Sub subscription. This receiver names
-  # its encodings per signal rather than sharing one across pipelines, hence
-  # "otlp_proto_metric" rather than the Kafka receiver's "otlp_proto".
-  #
-  # endpoint/insecure point the client at the emulator; PUBSUB_EMULATOR_HOST is
-  # set in the environment as well so the client skips credential discovery,
-  # which would otherwise fail outright on a machine with no GCP auth.
-  googlecloudpubsub:
-    project: caliper-demo
-    subscription: projects/caliper-demo/subscriptions/caliper-metrics-sub
-    encoding: otlp_proto_metric
-    endpoint: pubsub-emulator:8085
-    insecure: true
 
 processors:
   batch:
@@ -75,7 +52,7 @@ service:
       # All three transports carry identical OTLP metrics, so they share one
       # pipeline and land on the same exporters — a metric is indistinguishable
       # downstream whether it arrived over HTTP, Kafka or Pub/Sub.
-      receivers: [otlp, kafka, googlecloudpubsub]
+      receivers: [otlp]
       processors: [batch]
       exporters: [prometheus, otlphttp/prometheus, debug]
   telemetry:

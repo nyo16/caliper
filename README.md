@@ -357,6 +357,15 @@ docker compose -f docker/docker-compose.yml up -d
 cd examples/demo && mix run --no-halt
 ```
 
+Kafka and a Pub/Sub emulator are a separate overlay, because both are heavy
+and neither is needed for the OTLP path:
+
+```sh
+docker compose -f docker/docker-compose.yml \
+               -f docker/docker-compose.brokers.yml up -d
+cd examples/demo && KAFKA=1 PUBSUB=1 mix run --no-halt
+```
+
 Prometheus on 9090 scraping both the pull sink and the OTLP path, Grafana on
 3000 with the generated dashboards provisioned, and an OpenTelemetry Collector
 on 4318 forwarding to Prometheus' OTLP receiver — which is the path that
