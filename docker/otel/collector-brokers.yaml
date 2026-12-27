@@ -1,0 +1,88 @@
+# The OTLP receiver plus the two broker receivers. Used only with
+# `docker-compose.brokers.yml`, because both receivers exit the collector
+# process at startup if their broker is unreachable — so a stack without
+# Kafka and the Pub/Sub emulator must not load them.
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+  # Caliper's Kafka sink writes the same serialized ExportMetricsServiceRequest
+  # it would have POSTed over OTLP/HTTP, so the payload needs no translation —
+  # only the transport differs. "otlp_proto" is the encoding name the Kafka
+  # receiver uses for that wire format on the metrics pipeline.
+  #
+  # Bootstraps against the in-Docker listener; see the dual-listener note in
+  # docker-compose.yml for why "localhost:29092" would be wrong from here.
+  kafka:
+    brokers: [kafka:9092]
+    topic: otlp_metrics
+    encoding: otlp_proto
+    # A stable group id means a restarted collector resumes where it stopped
+    # instead of replaying or skipping the backlog.
+    group_id: caliper-otel-collector
+    initial_offset: earliest
+
+  # Same payload again, pulled off a Pub/Sub subscription. This receiver names
+  # its encodings per signal rather than sharing one across pipelines, hence
+  # "otlp_proto_metric" rather than the Kafka receiver's "otlp_proto".
+  #
+  # endpoint/insecure point the client at the emulator; PUBSUB_EMULATOR_HOST is
+  # set in the environment as well so the client skips credential discovery,
+  # which would otherwise fail outright on a machine with no GCP auth.
+  googlecloudpubsub:
+    project: caliper-demo
+    subscription: projects/caliper-demo/subscriptions/caliper-metrics-sub
+    encoding: otlp_proto_metric
+    endpoint: pubsub-emulator:8085
+    insecure: true
+
+processors:
+  batch:
+    timeout: 2s
+
+exporters:
+  # Re-expose everything received over OTLP so Prometheus can scrape it.
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    namespace: ""
+    send_timestamps: true
+    metric_expiration: 5m
+    enable_open_metrics: true
+    resource_to_telemetry_conversion:
+      enabled: true
+
+  # Second path: OTLP straight into Prometheus 3.x's own OTLP receiver. Unlike
+  # remote-write and unlike the text exposition format, this path carries
+  # ExponentialHistogram through as a Prometheus *native* histogram, so it is
+  # the only one that proves Caliper's default distribution representation end
+  # to end.
+  otlphttp/prometheus:
+    metrics_endpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
+    tls:
+      insecure: true
+
+  debug:
+    verbosity: basic
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    metrics:
+      # All three transports carry identical OTLP metrics, so they share one
+      # pipeline and land on the same exporters — a metric is indistinguishable
+      # downstream whether it arrived over HTTP, Kafka or Pub/Sub.
+      receivers: [otlp, kafka, googlecloudpubsub]
+      processors: [batch]
+      exporters: [prometheus, otlphttp/prometheus, debug]
+  telemetry:
+    logs:
+      level: warn

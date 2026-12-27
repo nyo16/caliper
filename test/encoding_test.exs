@@ -243,6 +243,55 @@ defmodule Caliper.EncodingTest do
       assert "ExponentialHistogram" in records
     end
 
+    # A union is encoded as its branch *index*, and a record's fields are
+    # encoded positionally with no names on the wire. Reordering either
+    # silently reinterprets every datum ever written, and every other test
+    # here would still pass because the reader is written against the same
+    # order. `schema.ex` calls this the wire contract; this is the test that
+    # makes it one.
+    test "the field and union order is pinned, because it is the wire format" do
+      schema = JSON.decode!(Avro.Schema.json())
+
+      assert Enum.map(schema["fields"], & &1["name"]) == [
+               "name",
+               "description",
+               "unit",
+               "kind",
+               "temporality",
+               "monotonic",
+               "start_time_unix_nano",
+               "time_unix_nano",
+               "resource",
+               "attributes",
+               "value"
+             ]
+
+      branches =
+        schema["fields"]
+        |> Enum.find(&(&1["name"] == "value"))
+        |> Map.fetch!("type")
+        |> Enum.map(fn
+          branch when is_binary(branch) -> branch
+          branch -> branch["name"]
+        end)
+
+      assert branches == ["null", "long", "double", "Histogram", "ExponentialHistogram"]
+
+      # The encoder's indices must agree with that order.
+      assert Avro.Schema.union_index(:null) == 0
+      assert Avro.Schema.union_index(:long) == 1
+      assert Avro.Schema.union_index(:double) == 2
+      assert Avro.Schema.union_index(:histogram) == 3
+      assert Avro.Schema.union_index(:exp_histogram) == 4
+
+      # And the enums a consumer switches on.
+      kind = Enum.find(schema["fields"], &(&1["name"] == "kind"))
+      assert kind["type"]["symbols"] == ["SUM", "GAUGE", "HISTOGRAM", "EXPONENTIAL_HISTOGRAM"]
+
+      temporality = Enum.find(schema["fields"], &(&1["name"] == "temporality"))
+      assert temporality["type"]["symbols"] == ["CUMULATIVE", "DELTA"]
+    end
+
     test "every data point decodes, and the union branch matches the kind" do
       {datums, _prev} = Avro.Encode.encode(snapshot(), state())
 

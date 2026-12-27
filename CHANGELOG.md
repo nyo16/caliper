@@ -49,6 +49,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The chunking budget is now **measured** rather than assumed. It was the
+  transport's limit less a fixed 4 KB allowance, which was wasteful for
+  protobuf — where the envelope is tens of bytes — and wrong for a reporter
+  whose resource attributes exceeded it: the budget would then be larger than
+  the space actually available and every message would be rejected forever,
+  with nothing in the code able to notice. The envelope is encoded once per
+  export around an empty metric list and subtracted exactly.
+- The final export on shutdown runs under a deadline (`:shutdown_timeout`,
+  default 5s, `0` to skip). A supervisor gives a child bounded time to stop
+  before killing it, and an export to a hung broker could exceed that, turning
+  an orderly shutdown into a brutal kill of the subtree.
+- Kafka and the Pub/Sub emulator moved to `docker/docker-compose.brokers.yml`,
+  an overlay. Both are heavy — the emulator image alone is about 1 GB — and
+  the collector's broker receivers exit at startup when their broker is
+  unreachable, so the base stack had come to depend on brokers it does not
+  need. The base file is now Prometheus, Grafana and an OTLP-only collector.
 - Push sinks take a `:resource` option, merged over the reporter's resource.
   Two push sinks otherwise send byte-identical series, so a transport that
   stops delivering is indistinguishable from one that works.
