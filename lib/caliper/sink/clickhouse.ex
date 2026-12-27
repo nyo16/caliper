@@ -50,10 +50,25 @@ defmodule Caliper.Sink.ClickHouse do
   which is the combination ClickHouse recommends: the server still confirms
   the write before this sink advances its delta checkpoint.
 
-  Retries are safe. ClickHouse deduplicates identical insert batches, and an
-  export that failed is resent byte-identical — the checkpoint does not move
-  until the server accepts it, so the same rows are rebuilt from the same
-  snapshot state.
+  An export is **all-or-nothing across its tables**: the delta checkpoint
+  covers the whole snapshot, so if the third `INSERT` fails the checkpoint is
+  retained and the next export resends everything, including the two tables
+  that did land.
+
+  Under `:cumulative`, the default, that costs nothing — a resent reading is
+  the same reading. Under `:delta` the tables that succeeded are counted
+  twice, exactly as for the Kafka and Pub/Sub sinks, so use `:delta` only if
+  the consumer deduplicates.
+
+  Note that ClickHouse's own insert deduplication does not rescue this. It
+  matches byte-identical blocks, and a resent export is *not* byte-identical:
+  it is rebuilt from a newer snapshot, so its counts have moved on. The
+  deduplication that does apply is the opposite hazard — two exports that
+  genuinely produce identical blocks, which under `:delta` means two equal
+  deltas flushed inside the same second, since `TimeUnix` has second
+  resolution. On a table with a deduplication window the second is dropped.
+  The default ten-second interval puts that far out of reach; a tight loop of
+  manual `flush/1` calls does not.
 
   ## Why gRPC
 
@@ -118,6 +133,7 @@ defmodule Caliper.Sink.ClickHouse do
            database: Keyword.get(opts, :database, "otel"),
            tables: Keyword.get(opts, :tables, %{}),
            max_bytes: Keyword.get(opts, :max_payload_bytes, 16 * 1024 * 1024),
+           compression: compression(opts),
            query_opts: query_opts(opts)
          }}
       else
@@ -136,13 +152,26 @@ defmodule Caliper.Sink.ClickHouse do
         |> Map.new(fn {k, v} -> {to_string(k), to_string(v)} end)
         |> put_async(Keyword.get(opts, :async_insert, true))
 
-      [
-        settings: settings,
-        input_compression: Keyword.get(opts, :compression, "gzip")
-      ]
+      [settings: settings]
       |> maybe_put(:user_name, Keyword.get(opts, :user))
       |> maybe_put(:password, Keyword.get(opts, :password))
       |> maybe_put(:pool, Keyword.get(opts, :pool))
+    end
+
+    # huginn's `:input_compression` *declares* what the caller already
+    # compressed; it does not compress anything. Setting it without
+    # compressing makes the server try to inflate raw RowBinary and fail with
+    # "inflate failed: data error", so the two have to move together — which
+    # is why this is one option here rather than a passthrough.
+    #
+    # ClickHouse's gRPC interface accepts none, gzip, deflate and stream_gzip.
+    defp compression(opts) do
+      case Keyword.get(opts, :compression, :gzip) do
+        value when value in [:gzip, "gzip"] -> {&:zlib.gzip/1, "gzip"}
+        value when value in [:deflate, "deflate"] -> {&:zlib.compress/1, "deflate"}
+        value when value in [:none, "none", "", nil] -> :none
+        other -> raise ArgumentError, "unknown ClickHouse :compression #{inspect(other)}"
+      end
     end
 
     # `wait_for_async_insert` travels with `async_insert`, always on. The
@@ -169,13 +198,18 @@ defmodule Caliper.Sink.ClickHouse do
     @impl true
     def send({kind, rows}, state) do
       sql = Schema.insert(kind, state.database, table(kind, state))
+      {body, opts} = compress(rows, state)
 
-      case Huginn.insert(sql, rows, state.query_opts) do
+      case Huginn.insert(sql, body, opts) do
         {:ok, _result} ->
           :ok
 
         {:error, reason} ->
-          {:error, signature(reason), "#{table(kind, state)} insert failed: #{describe(reason)}"}
+          # Keyed by table as well: two missing tables fail with the same
+          # ClickHouse code, and collapsing them into one fault would report
+          # the first and hide the second until the heartbeat.
+          {:error, signature(kind, reason),
+           "#{table(kind, state)} insert failed: #{describe(reason)}"}
       end
     catch
       # `pubsub_grpc` taught this lesson: a pooled gRPC client converts most
@@ -185,6 +219,11 @@ defmodule Caliper.Sink.ClickHouse do
       :exit, reason ->
         {:error, {:exit, class(reason)}, "ClickHouse insert exited: #{inspect(reason)}"}
     end
+
+    defp compress(rows, %{compression: :none, query_opts: opts}), do: {rows, opts}
+
+    defp compress(rows, %{compression: {fun, name}, query_opts: opts}),
+      do: {fun.(rows), Keyword.put(opts, :input_compression, name)}
 
     defp table(kind, %{tables: tables}), do: tables[kind] || Schema.default_table(kind)
 
@@ -199,7 +238,8 @@ defmodule Caliper.Sink.ClickHouse do
     # `Huginn.insert/3` fails with a `Huginn.Error` and nothing else, so
     # there is no fallback clause: Dialyzer proves one unreachable, and an
     # unreachable clause is a claim about the contract that is not true.
-    defp signature(%{__struct__: Huginn.Error, reason: reason, code: code}), do: {reason, code}
+    defp signature(kind, %{__struct__: Huginn.Error, reason: reason, code: code}),
+      do: {kind, reason, code}
 
     defp describe(%{__struct__: Huginn.Error, code: nil, message: message}),
       do: truncate(message)
@@ -220,6 +260,9 @@ defmodule Caliper.Sink.ClickHouse do
     # The transport state here is pure configuration — huginn owns the pool —
     # so there is nothing to rebuild for a connection failure either. Only an
     # exit is treated as stale, on the chance that it took something with it.
+    # An insert failure is keyed by table and carries no `:exit`; only the
+    # `catch` above produces one, and it is connection-level rather than
+    # about any one table.
     @impl true
     def stale?({:exit, _}, _state), do: true
     def stale?(_signature, _state), do: false

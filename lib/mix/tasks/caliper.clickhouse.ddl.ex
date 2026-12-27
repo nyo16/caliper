@@ -28,9 +28,12 @@ defmodule Mix.Tasks.Caliper.Clickhouse.Ddl do
     * `--out` — write to a file instead of standard output
 
   There is no `--cluster`: `ON CLUSTER` goes with a replicated engine, and
-  `ReplicatedMergeTree` needs ZooKeeper paths that only the operator knows.
-  Pass the whole engine clause instead, e.g.
-  `--engine "ReplicatedMergeTree('/clickhouse/tables/{shard}/otel_metrics_sum', '{replica}')"`.
+  `ReplicatedMergeTree` needs Keeper paths that only the operator knows. Pass
+  the whole engine clause instead — and note that one `--engine` string is
+  used for all four tables, so the path must vary per table or they will
+  collide on one Keeper node:
+
+      --engine "ReplicatedMergeTree('/clickhouse/tables/{shard}/{database}/{table}', '{replica}')"
   """
 
   use Mix.Task

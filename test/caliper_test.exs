@@ -249,6 +249,15 @@ defmodule CaliperTest do
       assert out =~ ~s(service_name="caliper")
     end
 
+    test "an unrepresentable histogram scale is rejected at registration" do
+      # `log2(v) * 2^scale` overflows Int32 well before scale 28, which would
+      # truncate `offset` on the wire and move the distribution to a different
+      # magnitude — silently, because every other field still looks right.
+      assert_raise ArgumentError, ~r/outside -10\.\.20/, fn ->
+        Caliper.Histogram.compile([scale: 28, range: {1, 1000}], 1, :millisecond)
+      end
+    end
+
     test "unit and _total suffixes follow the OTel/Prometheus rules" do
       emit_request()
       Caliper.set(Reporter, :temperature, 21)

@@ -170,7 +170,13 @@ defmodule Caliper.Point do
        max: read.max,
        scale: scale,
        offset: offset,
-       zero_count: read.zero_count,
+       # Negative observations fold into the zero bucket. OTLP has negative
+       # buckets, this storage does not — the index has no room below zero —
+       # so there is nowhere else for them that keeps
+       # `sum(counts) + zero_count == count`, which the data model requires
+       # and consumers rely on. `le_buckets/2` already folds them into its
+       # base line for the same reason.
+       zero_count: read.zero_count + read.negative_count,
        counts: counts,
        read: read
      }}

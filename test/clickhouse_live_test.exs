@@ -51,24 +51,56 @@ defmodule Caliper.ClickHouseLiveTest do
   end
 
   setup do
-    # A fresh marker per run, so a test reads only its own rows however many
-    # times the suite has run against this server.
-    run = "run-#{System.unique_integer([:positive])}"
+    # A fresh marker per test, unique across *invocations* and not only
+    # within one: `System.unique_integer/1` restarts with the VM, so against
+    # a database that outlives the suite a marker eventually repeats and a
+    # query matches rows from a run minutes earlier. Random bytes cannot.
+    run = "run-" <> Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)
 
     start_supervised!(Reporter)
 
+    # Default options on purpose, which means gzip. Passing `compression: ""`
+    # here is what hid a bug where the sink declared gzip to the server while
+    # sending raw bytes: every test passed, and a user on defaults got
+    # "inflate failed: data error" and no rows at all.
     start_supervised!({
       ClickHouse,
-      # The emulator-free local server has no gzip on the gRPC path and
-      # huginn does not compress for us, so declare nothing.
       reporter: Reporter,
       database: @database,
       export_interval: 60_000,
-      resource: %{"service.name" => "ch_live", "caliper.run" => run},
-      compression: ""
+      resource: %{"service.name" => "ch_live", "caliper.run" => run}
     })
 
     %{run: run}
+  end
+
+  # Every test above runs on default options, which means gzip. This one
+  # pins the other two settings so a change to either is caught here rather
+  # than by a user whose rows silently stop arriving.
+  test "an uncompressed sink also inserts", %{run: run} do
+    restart_sink(compression: :none, run: run)
+
+    emit(5)
+    :ok = ClickHouse.flush(Reporter)
+
+    assert [["1"]] =
+             await(
+               "SELECT 1 FROM #{@database}.otel_metrics_sum " <>
+                 "WHERE ResourceAttributes['caliper.run'] = '#{run}' LIMIT 1"
+             )
+  end
+
+  test "a deflate sink also inserts", %{run: run} do
+    restart_sink(compression: :deflate, run: run)
+
+    emit(5)
+    :ok = ClickHouse.flush(Reporter)
+
+    assert [["1"]] =
+             await(
+               "SELECT 1 FROM #{@database}.otel_metrics_sum " <>
+                 "WHERE ResourceAttributes['caliper.run'] = '#{run}' LIMIT 1"
+             )
   end
 
   test "a counter reaches otel_metrics_sum", %{run: run} do
@@ -190,6 +222,23 @@ defmodule Caliper.ClickHouseLiveTest do
   end
 
   # ---------------------------------------------------------------------------
+
+  # The sink's child id is the push engine's, `{Caliper.Sink.Push, reporter,
+  # sink}`, and its process is named after the reporter — so a differently
+  # configured one has to replace it rather than run alongside it.
+  defp restart_sink(opts) do
+    run = Keyword.fetch!(opts, :run)
+    stop_supervised!({Caliper.Sink.Push, Reporter, :clickhouse})
+
+    start_supervised!(
+      {ClickHouse,
+       reporter: Reporter,
+       database: @database,
+       export_interval: 60_000,
+       compression: Keyword.fetch!(opts, :compression),
+       resource: %{"service.name" => "ch_live", "caliper.run" => run}}
+    )
+  end
 
   defp emit(ms) do
     native = :erlang.convert_time_unit(ms, :millisecond, :native)

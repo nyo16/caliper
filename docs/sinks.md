@@ -256,6 +256,7 @@ sink Caliper.Sink.ClickHouse, database: "otel", export_interval: 10_000
 | `:user` / `:password` | huginn's config | credentials, per insert |
 | `:settings` | `%{}` | ClickHouse settings applied to each insert |
 | `:async_insert` | `true` | with `wait_for_async_insert`, always |
+| `:compression` | `:gzip` | `:gzip`, `:deflate` or `:none` |
 | `:max_payload_bytes` | 16 MiB | larger exports split into several inserts |
 
 The pool is huginn's to start, not this sink's — `config :huginn, :clickhouse`
@@ -313,9 +314,19 @@ ClickHouse asks for: batch client-side, keep inserts to roughly one per
 second. At the default ten-second interval that is 0.1 inserts per second per
 table, two orders of magnitude inside the guidance.
 
-Retries are safe. ClickHouse deduplicates identical insert batches, and a
-failed export is resent byte-identical, because the checkpoint does not move
-until the server accepts it.
+An export is all-or-nothing across its tables. The checkpoint covers the
+whole snapshot, so if the third `INSERT` fails the next export resends
+everything, including the two that landed. Under `:cumulative`, the default,
+that costs nothing — a resent reading is the same reading. Under `:delta` the
+tables that succeeded are counted twice, exactly as for Kafka and Pub/Sub.
+
+ClickHouse's insert deduplication does not rescue that: it matches
+byte-identical blocks, and a resent export is rebuilt from a newer snapshot,
+so its counts have moved on. The deduplication that *can* bite is the
+opposite case — two exports producing genuinely identical blocks, which under
+`:delta` means two equal deltas flushed inside the same second, since
+`TimeUnix` has second resolution. The default interval puts that out of
+reach; a tight loop of manual `flush/1` calls does not.
 
 `async_insert` defaults to on, and so does `wait_for_async_insert`. The
 fire-and-forget mode acknowledges before the data is on disk, which would let
