@@ -6,6 +6,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A metric with no declared unit no longer changes name depending on which
+  sink carried it.** Its UCUM unit was `"1"`, and UCUM `1` is the
+  dimensionless *ratio*, so a consumer applying the OpenTelemetry/Prometheus
+  compatibility rules appends `_ratio` to it. The Prometheus sink, which
+  derives its own suffix, did not. The same gauge was therefore
+  `beam_resources_live` when scraped and `beam_resources_live_ratio` once it
+  had been through a collector — and a dashboard from
+  `mix caliper.dashboard`, which is generated from the Prometheus names,
+  showed no data for those panels on the OTLP path. Unitless metrics now send
+  no unit at all; `unit: :ratio` keeps UCUM `1`, where the appended `_ratio`
+  is correct and matches the Prometheus sink.
+
+  This renames series on the OTLP path. Affects every metric with no `unit:`
+  — for a collector-fed Prometheus, `*_ratio` becomes the bare name. The
+  Prometheus sink's own names are unchanged.
+
 ## [0.5.0] - 2026-12-26
 
 ### Added

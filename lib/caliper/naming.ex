@@ -17,9 +17,18 @@ defmodule Caliper.Naming do
   """
 
   # {scale applied at export, prometheus unit word, UCUM unit}
+  #
+  # `:unit` and `:count` mean "no unit declared", and their UCUM is the empty
+  # string, not `"1"`. UCUM `1` is the *dimensionless ratio*, so a consumer
+  # that follows the compatibility rules appends a `_ratio` suffix to it —
+  # correct for `:ratio` below, and wrong for a count of processes. Sending
+  # `"1"` for both made a metric's name depend on how it travelled:
+  # `beam_resources_live` when scraped from the Prometheus sink, and
+  # `beam_resources_live_ratio` once the same series went through a collector.
+  # An absent unit has no suffix to add, so both paths now agree.
   @units %{
-    :unit => {1, nil, "1"},
-    :count => {1, nil, "1"},
+    :unit => {1, nil, ""},
+    :count => {1, nil, ""},
     :byte => {1, "bytes", "By"},
     :kilobyte => {1, "kilobytes", "kBy"},
     :megabyte => {1, "megabytes", "MBy"},
@@ -28,6 +37,9 @@ defmodule Caliper.Naming do
     :microsecond => {1, "microseconds", "us"},
     :nanosecond => {1, "nanoseconds", "ns"},
     :percent => {1, "percent", "%"},
+    # The one genuine dimensionless ratio: UCUM `1` is exactly right, and the
+    # `_ratio` a collector appends matches the suffix the Prometheus sink
+    # writes itself.
     :ratio => {1, "ratio", "1"},
     :hertz => {1, "hertz", "Hz"},
     :celsius => {1, "celsius", "Cel"},
