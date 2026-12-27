@@ -91,13 +91,31 @@ defmodule Caliper.OTLPTest do
       by_name = Map.new(metrics, &{&1.name, &1})
 
       assert %{data: :sum, temporality: 2, monotonic: true} = by_name["caliper.signups"]
-      assert by_name["caliper.signups"].unit == "1"
+
+      # Not "1". UCUM 1 is the dimensionless *ratio*, and a consumer applying
+      # the compatibility rules appends `_ratio` to it — which would rename
+      # this counter the moment it passed through a collector, while the
+      # Prometheus sink kept calling it `caliper_signups_total`.
+      assert by_name["caliper.signups"].unit == ""
 
       assert %{data: :histogram} = by_name["caliper.payload"]
       assert by_name["caliper.payload"].unit == "By"
 
       assert %{data: :exponential_histogram} = by_name["caliper.demo.duration"]
       assert by_name["caliper.demo.duration"].unit == "ms"
+    end
+
+    test "a declared ratio still carries UCUM 1, so both paths suffix it alike" do
+      # The Prometheus sink writes the `_ratio` suffix itself; a collector
+      # derives the same suffix from UCUM 1. Dropping the unit here would make
+      # the two disagree in the opposite direction.
+      {_scale, word, ucum} = Caliper.Naming.unit_info(:ratio)
+
+      assert word == "ratio"
+      assert ucum == "1"
+
+      assert {_, nil, ""} = Caliper.Naming.unit_info(:unit)
+      assert {_, nil, ""} = Caliper.Naming.unit_info(:count)
     end
 
     test "exponential histogram carries scale, offset and dense counts summing to count" do
