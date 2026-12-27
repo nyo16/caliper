@@ -1,6 +1,8 @@
 # Caliper
 
 [![CI](https://github.com/nyo16/caliper/actions/workflows/ci.yml/badge.svg)](https://github.com/nyo16/caliper/actions/workflows/ci.yml)
+[![Hex.pm](https://img.shields.io/hexpm/v/caliper.svg)](https://hex.pm/packages/caliper)
+[![Docs](https://img.shields.io/badge/docs-hexdocs-purple.svg)](https://hexdocs.pm/caliper)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/nyo16/caliper/blob/master/LICENSE)
 
 Fast, declarative telemetry metrics for the BEAM. One storage, many sinks:
@@ -24,11 +26,9 @@ storage layout, cardinality limits, dashboards and docs from one source.
 
 ## Installation
 
-Not published to Hex yet. Depend on the repository:
-
 ```elixir
 def deps do
-  [{:caliper, github: "nyo16/caliper", tag: "v0.4.0"}]
+  [{:caliper, "~> 0.5.0"}]
 end
 ```
 
@@ -400,11 +400,11 @@ Requires Elixir 1.19+, OTP 28+, and `:telemetry` 1.4+ (for
 `:telemetry.persist/0`). OTP 28 is the floor because the OTLP sink compresses
 with `:zstd`, which arrived in that release.
 
-`0.4.0` is tagged but **not yet published to Hex**, so depend on the tag.
-The DSL, the storage layout and the three sinks are settled and covered by
-tests; the surface most likely to move before `1.0` is the sink behaviour,
-since adding a fourth sink is the thing most likely to prove it incomplete.
-Breaking changes will be listed in [CHANGELOG.md](CHANGELOG.md).
+The DSL, the storage layout and the five sinks are settled and covered by
+tests. `Caliper.Sink.Transport` is the surface most likely to still move
+before `1.0`: it was extracted when the Kafka and Pub/Sub sinks proved the
+original single-sink shape incomplete, and a sixth transport may do the same
+again. Breaking changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Tagging does not publish. The release job additionally requires the
 repository variable `HEX_PUBLISH` to be `true`, so a `v*` tag builds and

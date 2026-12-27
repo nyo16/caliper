@@ -1,7 +1,7 @@
 defmodule Caliper.MixProject do
   use Mix.Project
 
-  @version "0.4.0"
+  @version "0.5.0"
   @source_url "https://github.com/nyo16/caliper"
 
   def project do
@@ -33,7 +33,7 @@ defmodule Caliper.MixProject do
         list_unused_filters: true
       ],
       description:
-        "Fast, declarative telemetry metrics for the BEAM. One storage, many sinks: Prometheus, OTLP, StatsD.",
+        "Fast, declarative telemetry metrics for the BEAM. One storage, many sinks: Prometheus, OTLP, StatsD, Kafka, Google Cloud Pub/Sub.",
       name: "Caliper",
       source_url: @source_url
     ]
