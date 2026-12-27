@@ -28,7 +28,7 @@ storage layout, cardinality limits, dashboards and docs from one source.
 
 ```elixir
 def deps do
-  [{:caliper, "~> 0.5.0"}]
+  [{:caliper, "~> 0.6.0"}]
 end
 ```
 
