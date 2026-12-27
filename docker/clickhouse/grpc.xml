@@ -1,0 +1,20 @@
+<clickhouse>
+    <!-- The gRPC interface is off by default; `Caliper.Sink.ClickHouse`
+         speaks it through huginn, so the port has to be opened explicitly. -->
+    <grpc_port>9100</grpc_port>
+
+    <grpc>
+        <enable_ssl>false</enable_ssl>
+
+        <!-- An export is one INSERT carrying every row for a table. A
+             reporter with many integrations produces a few MB per tick, well
+             past gRPC's 4 MB default, and the failure mode of hitting that
+             limit is an opaque RESOURCE_EXHAUSTED. -1 is unlimited, which is
+             what a local development server should be. -->
+        <max_send_message_size>-1</max_send_message_size>
+        <max_receive_message_size>-1</max_receive_message_size>
+
+        <compression>deflate</compression>
+        <compression_level>medium</compression_level>
+    </grpc>
+</clickhouse>

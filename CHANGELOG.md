@@ -6,6 +6,44 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`Caliper.Sink.ClickHouse`** — writes metrics straight into ClickHouse
+  over gRPC, through [huginn](https://hex.pm/packages/huginn), which is an
+  optional dependency like `brod` and `pubsub_grpc`.
+
+  It writes the four tables the OpenTelemetry Collector's
+  `clickhouseexporter` creates, column for column:
+  `otel_metrics_gauge`, `otel_metrics_sum`, `otel_metrics_histogram` and
+  `otel_metrics_exponential_histogram`. Grafana's ClickHouse data source has
+  a metrics browser that reads exactly those, so there is a working metrics
+  UI with no SQL to write, and a deployment already storing Collector output
+  gets one dataset instead of two. There is no `otel_metrics_summary`
+  counterpart, because Caliper has no summary metric kind.
+
+  Rows go out as `RowBinaryWithNamesAndTypes`, so the server checks every
+  column name and declared type against the table before parsing a row. Bare
+  `RowBinary` is positional, and a `Float64` and a `UInt64` are both eight
+  little-endian bytes — a column reordered by someone else's migration would
+  not fail, it would write plausible nonsense into the wrong column.
+
+  The sink issues **no DDL**, ever. `mix caliper.clickhouse.ddl` prints the
+  statements; applying them is yours. A metrics exporter holding `CREATE` and
+  `ALTER` on the database it writes to is a privilege most operators will not
+  grant, and a wrong automatic migration against months of history cannot be
+  undone.
+
+- `mix caliper.clickhouse.ddl`, and `docker/docker-compose.clickhouse.yml`
+  as a separate overlay with the gRPC port enabled.
+
+### Changed
+
+- A payload may now carry a destination. `Caliper.Sink.Transport`'s `send/2`
+  accepts `{tag, binary}` as well as `binary`, and `Caliper.Sink.Push` groups
+  chunks by tag so one never mixes destinations. ClickHouse needs it — a
+  single export writes to four tables and one `INSERT` addresses one — and
+  nothing else changes: the existing encodings still hand over bare bytes.
+
 ## [0.6.0] - 2026-12-27
 
 ### Fixed

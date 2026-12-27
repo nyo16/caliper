@@ -17,12 +17,13 @@ defmodule Caliper.Sink.Push do
   require Logger
 
   alias Caliper.Avro
+  alias Caliper.ClickHouse
   alias Caliper.OTLP.Encode
   alias Caliper.OTLP.Json
   alias Caliper.OTLP.Proto
   alias Caliper.Snapshot
 
-  @encodings [:otlp_proto, :otlp_json, :avro]
+  @encodings [:otlp_proto, :otlp_json, :avro, :clickhouse]
 
   @doc false
   def child_spec(opts) do
@@ -233,7 +234,7 @@ defmodule Caliper.Sink.Push do
   # cumulative and say so.
   defp send_all(chunks, resource, state) do
     Enum.reduce_while(chunks, :ok, fn metrics, :ok ->
-      payload = IO.iodata_to_binary(envelope(metrics, resource, state))
+      payload = finalize(envelope(metrics, resource, state))
 
       case state.transport.send(payload, state.transport_state) do
         :ok -> {:cont, :ok}
@@ -246,6 +247,9 @@ defmodule Caliper.Sink.Push do
   defp encode(snapshot, %{encoding: :otlp_json} = state), do: Json.encode(snapshot, state)
   defp encode(snapshot, %{encoding: :avro} = state), do: Avro.Encode.encode(snapshot, state)
 
+  defp encode(snapshot, %{encoding: :clickhouse} = state),
+    do: ClickHouse.Encode.encode(snapshot, state)
+
   # OTLP nests its points under one resource and scope, so a chunk has to be
   # re-wrapped to stay a decodable request. Avro is flat and already carries
   # the resource on every row, so a chunk only needs framing.
@@ -257,6 +261,22 @@ defmodule Caliper.Sink.Push do
 
   defp envelope(datums, _resource, %{encoding: :avro} = state),
     do: Avro.Encode.frame(datums, state.avro_framing, schema_id: state.avro_schema_id)
+
+  # ClickHouse addresses a table rather than a stream, and the four metric
+  # types live in four tables, so a chunk carries the table it belongs to and
+  # the transport turns that into one `INSERT`. `chunk/2` never mixes tables.
+  # `budget/2` measures this to learn what a chunk's rows have to fit around.
+  # The header differs per table, so the empty envelope is the *largest* of
+  # them: a budget that is too generous makes every insert fail forever, and
+  # one that is a few hundred bytes tight costs nothing.
+  defp envelope([], _resource, %{encoding: :clickhouse}),
+    do:
+      Enum.max_by(ClickHouse.Schema.kinds(), &byte_size(ClickHouse.Schema.header(&1)))
+      |> ClickHouse.Schema.header()
+
+  defp envelope([{kind, _} | _] = rows, _resource, %{encoding: :clickhouse}) do
+    {kind, [ClickHouse.Schema.header(kind), Enum.map(rows, &elem(&1, 1))]}
+  end
 
   defp encoding(opts) do
     case Keyword.get(opts, :encoding, :otlp_proto) do
@@ -301,9 +321,23 @@ defmodule Caliper.Sink.Push do
   #
   # `budget` is already net of the envelope.
   @doc false
-  def chunk(metrics, :infinity), do: [metrics]
+  def chunk([], _budget), do: []
 
-  def chunk(metrics, budget) do
+  # Tagged items address different destinations — a ClickHouse table, say —
+  # so a chunk may never mix tags, whatever the budget. Grouping first and
+  # splitting within each group keeps that true while still splitting a
+  # single destination that is too large for one message.
+  def chunk([{_tag, _item} | _] = tagged, budget) do
+    tagged
+    |> Enum.group_by(&elem(&1, 0))
+    |> Enum.flat_map(fn {_tag, items} -> chunk_by_size(items, budget) end)
+  end
+
+  def chunk(metrics, budget), do: chunk_by_size(metrics, budget)
+
+  defp chunk_by_size(metrics, :infinity), do: [metrics]
+
+  defp chunk_by_size(metrics, budget) do
     {chunks, current, _size} =
       Enum.reduce(metrics, {[], [], 0}, fn metric, {chunks, current, size} ->
         metric_size = measure(metric)
@@ -326,12 +360,21 @@ defmodule Caliper.Sink.Push do
     Enum.reverse([Enum.reverse(current) | chunks])
   end
 
+  # A transport is handed bytes. An encoding whose payload has a destination
+  # keeps it alongside them rather than in the transport's configuration,
+  # because one export writes to several and the transport cannot know which.
+  defp finalize({tag, iodata}), do: {tag, IO.iodata_to_binary(iodata)}
+  defp finalize(iodata), do: IO.iodata_to_binary(iodata)
+
   defp put_resource(snapshot, resource) when map_size(resource) == 0, do: snapshot
 
   defp put_resource(snapshot, resource),
     do: %{snapshot | resource: Map.merge(snapshot.resource, resource)}
 
-  # Every encoder hands back iodata, so one measure covers all three.
+  # Every encoder hands back iodata, so one measure covers all of them. A
+  # tagged item is measured on its payload: the tag is a routing atom that
+  # never reaches the wire.
+  defp measure({_tag, item}), do: IO.iodata_length(item)
   defp measure(metric), do: IO.iodata_length(metric)
 
   # The delta checkpoint is the sink's only record of what the far side has

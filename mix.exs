@@ -76,6 +76,7 @@ defmodule Caliper.MixProject do
       # process, once per interval.
       {:brod, ">= 4.0.0", optional: true},
       {:pubsub_grpc, ">= 0.9.0", optional: true},
+      {:huginn, ">= 0.6.2", optional: true},
 
       # AI/LLM. Each pins the release that stabilized the telemetry the
       # matching integration reads: req_llm 1.18 (V1 telemetry contract),
@@ -166,11 +167,12 @@ defmodule Caliper.MixProject do
         "GitHub" => @source_url,
         "Changelog" => "#{@source_url}/blob/master/CHANGELOG.md"
       },
-      # Explicit, not the default set: `priv/plts/` holds Dialyzer artifacts
-      # that would otherwise bloat the tarball by hundreds of megabytes, and
-      # the library ships nothing else in `priv/` — dashboards are generated
-      # into the consumer's project, not bundled here.
-      files: ~w(lib .formatter.exs mix.exs README.md CHANGELOG.md LICENSE docs)
+      # Explicit, not the default set, and `priv/clickhouse` rather than
+      # `priv`: `priv/plts/` holds Dialyzer artifacts that would otherwise
+      # bloat the tarball by hundreds of megabytes. Dashboards are generated
+      # into the consumer's project, not bundled here; the ClickHouse DDL is
+      # bundled so the schema can be applied without running Elixir.
+      files: ~w(lib priv/clickhouse .formatter.exs mix.exs README.md CHANGELOG.md LICENSE docs)
     ]
   end
 end

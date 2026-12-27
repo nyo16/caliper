@@ -11,6 +11,7 @@ sink Caliper.Sink.OTLP, endpoint: "http://otel-collector:4318"
 sink Caliper.Sink.StatsD, host: "127.0.0.1", port: 8125, formatter: :datadog
 sink Caliper.Sink.Kafka, endpoints: [{"localhost", 9092}], topic: "otlp_metrics"
 sink Caliper.Sink.PubSub, project_id: "my-project", topic: "caliper-metrics"
+sink Caliper.Sink.ClickHouse, database: "otel"
 ```
 
 Route individual metrics with `sinks:`:
@@ -235,6 +236,101 @@ snapshot, so if a later message fails, the earlier ones are published again
 in the next window and those deltas are counted twice. Both sinks therefore
 default to `:cumulative`, where a resent reading is the same reading. Use
 `:delta` only if the consumer deduplicates.
+
+---
+
+## `Caliper.Sink.ClickHouse`
+
+Writes rows straight into ClickHouse over gRPC, using
+[huginn](https://hex.pm/packages/huginn).
+
+```elixir
+sink Caliper.Sink.ClickHouse, database: "otel", export_interval: 10_000
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `:database` | `"otel"` | database holding the four metrics tables |
+| `:tables` | `%{}` | per-kind table name overrides |
+| `:pool` | huginn's default | `GrpcConnectionPool` pool name |
+| `:user` / `:password` | huginn's config | credentials, per insert |
+| `:settings` | `%{}` | ClickHouse settings applied to each insert |
+| `:async_insert` | `true` | with `wait_for_async_insert`, always |
+| `:max_payload_bytes` | 16 MiB | larger exports split into several inserts |
+
+The pool is huginn's to start, not this sink's — `config :huginn, :clickhouse`
+or a `Huginn.Clickhouse.Pool` child spec.
+
+### The schema is the Collector's
+
+Caliper writes the four tables the OpenTelemetry Collector's
+`clickhouseexporter` creates — `otel_metrics_gauge`, `otel_metrics_sum`,
+`otel_metrics_histogram`, `otel_metrics_exponential_histogram` — column for
+column. That buys two things. Grafana's ClickHouse data source has a metrics
+browser that reads exactly these tables, so there is a working metrics UI
+with no SQL to write; and a deployment already storing Collector output gets
+one dataset rather than two to union by hand.
+
+`otel_metrics_summary` has no counterpart, because Caliper has no summary
+metric kind: a summary's quantiles cannot be aggregated across series.
+
+### Caliper does not create the tables
+
+This sink issues no DDL, ever. A metrics exporter holding `CREATE` and
+`ALTER` on the database it writes to is a privilege most operators will not
+grant, and an automatic migration that gets it wrong against a table holding
+months of history cannot be undone.
+
+```sh
+mix caliper.clickhouse.ddl --database otel --out priv/clickhouse/schema.sql
+```
+
+Review it, apply it the way you apply every other schema change.
+
+### How a schema mismatch fails
+
+Rows go out as `RowBinaryWithNamesAndTypes`: a header naming every column and
+its declared type, then the rows. ClickHouse checks the names *and* the types
+against the table before parsing a single row.
+
+That check is the whole reason for the format. Bare `RowBinary` is positional,
+and a `Float64` and a `UInt64` are both eight little-endian bytes — so a
+column added or reordered by someone else's migration would not fail, it
+would write plausible nonsense into the wrong column and keep going. With the
+header the server answers:
+
+```
+Type of 'IsMonotonic' must be Bool, not Boolean
+```
+
+which is a fault the sink logs and collapses like any other, while the delta
+checkpoint stays put.
+
+### Batching
+
+One export is one `INSERT` per non-empty table, which is already the shape
+ClickHouse asks for: batch client-side, keep inserts to roughly one per
+second. At the default ten-second interval that is 0.1 inserts per second per
+table, two orders of magnitude inside the guidance.
+
+Retries are safe. ClickHouse deduplicates identical insert batches, and a
+failed export is resent byte-identical, because the checkpoint does not move
+until the server accepts it.
+
+`async_insert` defaults to on, and so does `wait_for_async_insert`. The
+fire-and-forget mode acknowledges before the data is on disk, which would let
+the sink advance its checkpoint over rows the server later rejects — the one
+failure the checkpoint exists to prevent.
+
+### Why gRPC rather than HTTP
+
+huginn is a pooled gRPC client, and the protocol carries a `FORMAT` payload
+exactly as the HTTP interface does, so the server-side parse cost is
+identical — ClickHouse's own guidance is that batch size dominates and the
+interface is worth "small differences". One caveat: a gRPC call takes a slot
+from the same `max_connections` budget as every other protocol, so this sink
+keeps one insert in flight at a time. If you need L7 load balancing across a
+cluster, the HTTP interface is the one that balances transparently.
 
 ---
 

@@ -6,7 +6,8 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/nyo16/caliper/blob/master/LICENSE)
 
 Fast, declarative telemetry metrics for the BEAM. One storage, many sinks:
-Prometheus, OpenTelemetry (OTLP), StatsD, Kafka, Google Cloud Pub/Sub.
+Prometheus, OpenTelemetry (OTLP), StatsD, Kafka, Google Cloud Pub/Sub,
+ClickHouse.
 
 Elixir already has good answers here.
 [`prom_ex`](https://github.com/akoutmos/prom_ex) made per-library
@@ -87,7 +88,7 @@ compile time.
 | Distributions | one `duplicate_bag` row per observation, aggregated at scrape | fixed buckets in `:atomics`, integer-rounded sum | base-2 exponential in `:atomics`, exact sum, min/max |
 | Scrape | sorts the raw samples, two `GenServer.call`s | `tab2list` per scheduler, re-renders every label | walks a catalog, reads integers, pre-rendered labels |
 | Cardinality control | left to the caller | `prune_tags/2` | declared domains, `max_series` + overflow series |
-| Sinks | Prometheus text | Prometheus text, StatsD | Prometheus text, OTLP, StatsD, Kafka, Pub/Sub — one storage |
+| Sinks | Prometheus text | Prometheus text, StatsD | Prometheus text, OTLP, StatsD, Kafka, Pub/Sub, ClickHouse — one storage |
 | Integrations | 10 | — | 29 |
 | Dashboards | curated per plugin, hand-tuned JSON | — | generated from the declarations |
 | Docs | hand-written | — | generated from the declarations |
@@ -365,6 +366,17 @@ docker compose -f docker/docker-compose.yml \
                -f docker/docker-compose.brokers.yml up -d
 cd examples/demo && KAFKA=1 PUBSUB=1 mix run --no-halt
 ```
+
+ClickHouse is its own overlay, for the same reason — it is a database, and
+nothing else in the stack needs it:
+
+```sh
+docker compose -f docker/docker-compose.yml \
+               -f docker/docker-compose.clickhouse.yml up -d
+```
+
+Its schema is applied from `priv/clickhouse/schema.sql`, which
+`mix caliper.clickhouse.ddl` generates. The sink never issues DDL itself.
 
 Prometheus on 9090 scraping both the pull sink and the OTLP path, Grafana on
 3000 with the generated dashboards provisioned, and an OpenTelemetry Collector

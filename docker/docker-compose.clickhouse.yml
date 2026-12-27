@@ -1,0 +1,66 @@
+# ClickHouse, for exercising `Caliper.Sink.ClickHouse`.
+#
+# Its own overlay rather than part of the base stack: it is a database, it
+# wants a gigabyte of memory to be comfortable, and nothing else in the stack
+# needs it. Compose with the base file, and with the broker overlay too if
+# you want all five sinks at once:
+#
+#     docker compose -f docker/docker-compose.yml \
+#                    -f docker/docker-compose.clickhouse.yml up -d
+#
+# The schema is applied by `clickhouse-init` from priv/clickhouse/schema.sql,
+# which `mix caliper.clickhouse.ddl` generates. The sink itself never issues
+# DDL — see `Caliper.ClickHouse.Schema`.
+
+name: caliper-observability
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.3
+    container_name: caliper-clickhouse
+    restart: unless-stopped
+    ports:
+      # Loopback for the same reason as everything else in this stack: the
+      # default user has no password and full access.
+      - "127.0.0.1:8123:8123" # HTTP, for querying results back
+      - "127.0.0.1:9100:9100" # gRPC, which the sink uses
+    volumes:
+      - ./clickhouse/grpc.xml:/etc/clickhouse-server/config.d/grpc.xml:ro
+      - clickhouse-data:/var/lib/clickhouse
+    environment:
+      CLICKHOUSE_DB: otel
+      # Without this the image refuses to start a passwordless default user.
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      # `/ping` answers before the server can serve queries, so the probe is
+      # a real query against the database the schema lands in.
+      test: ["CMD-SHELL", "clickhouse-client --query 'SELECT 1' >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  # Applies the generated schema. Separate from the server so the DDL is a
+  # visible, repeatable step rather than something the exporter does behind
+  # your back — which is exactly the property the sink is built around.
+  clickhouse-init:
+    image: clickhouse/clickhouse-server:25.3
+    container_name: caliper-clickhouse-init
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        clickhouse-client --host clickhouse --multiquery < /schema.sql &&
+        echo "caliper: metrics schema applied"
+    volumes:
+      - ../priv/clickhouse/schema.sql:/schema.sql:ro
+    restart: "no"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+
+volumes:
+  clickhouse-data:
