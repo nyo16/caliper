@@ -402,11 +402,73 @@ jobs:
           docker compose -f docker/docker-compose.yml logs
           exit 1
 
+      # The ClickHouse tests are tagged `:clickhouse`, not `:integration`, so
+      # they are not in this run at all — they need a database this job does
+      # not start.
       - run: mix test --only integration
 
       - name: Container logs on failure
         if: failure()
         run: docker compose -f docker/docker-compose.yml logs --tail 200
+
+  integration_clickhouse:
+    name: Live ClickHouse
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - name: Cache deps & build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-${{ env.ELIXIR_VERSION }}-${{ env.OTP_VERSION }}-
+
+      - run: mix deps.get
+      - run: mix compile
+
+      # Its own job, for the reason the collector job gives: a backend that
+      # fails to start should fail the check that needs it and nothing else.
+      # `clickhouse-init` applies priv/clickhouse/schema.sql, which is also
+      # how this proves the generated DDL is accepted by a real server.
+      - name: Start ClickHouse and apply the schema
+        run: |
+          docker compose -f docker/docker-compose.yml \
+                         -f docker/docker-compose.clickhouse.yml \
+                         up -d clickhouse clickhouse-init
+
+      - name: Wait for the schema to be in place
+        run: |
+          for i in $(seq 1 90); do
+            if curl -sf "http://localhost:8123/?query=EXISTS%20TABLE%20otel.otel_metrics_sum" \
+               | grep -q '^1$'; then
+              echo "ready after ${i}s"; exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::ClickHouse never came up, or the DDL did not apply"
+          docker compose -f docker/docker-compose.yml \
+                         -f docker/docker-compose.clickhouse.yml logs
+          exit 1
+
+      # The generated DDL must match what the sink encodes. `--check` would
+      # only compare the file to the generator; this compares the file to a
+      # server that has accepted it, above, and then writes rows through it.
+      - run: mix test --only clickhouse
+
+      - name: Container logs on failure
+        if: failure()
+        run: |
+          docker compose -f docker/docker-compose.yml \
+                         -f docker/docker-compose.clickhouse.yml logs --tail 200
 
   coverage:
     name: Coverage

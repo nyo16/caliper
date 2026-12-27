@@ -33,8 +33,14 @@ defmodule Caliper.Sink.Transport do
 
   `{:error, signature, message}` on failure: `message` is logged verbatim, and
   `signature` decides whether this is the same fault as the previous one.
+
+  A payload is bytes, except for encodings whose payload has a destination
+  the transport cannot infer from its own configuration. The ClickHouse
+  encoding is the one: a single export writes gauges, sums and two shapes of
+  histogram to four different tables, so its payload arrives as
+  `{table_kind, bytes}` and the transport turns the kind into one `INSERT`.
   """
-  @callback send(payload :: binary(), state()) ::
+  @callback send(payload :: binary() | {term(), binary()}, state()) ::
               :ok | {:error, signature(), message :: String.t()}
 
   @doc "Where this transport points, for log lines: a URL, a broker list, a topic."
